@@ -1,0 +1,14 @@
+{
+  "name": "attendance-invoice",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/serve.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "fflate": "0.8.3"
+  }
+}

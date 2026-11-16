@@ -1,0 +1,115 @@
+function readRows(text) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let state = "start";
+
+  function pushField() {
+    row.push(field);
+    field = "";
+    state = "start";
+  }
+
+  function pushRow() {
+    pushField();
+    if (row.some((value) => value.trim() !== "")) rows.push(row);
+    row = [];
+  }
+
+  for (let index = 0; index < text.length; index++) {
+    const character = text[index];
+    if (state === "quoted") {
+      if (character !== '"') field += character;
+      else if (text[index + 1] === '"') {
+        field += '"';
+        index++;
+      } else state = "closed";
+    } else if (character === ",") {
+      pushField();
+    } else if (character === "\r" || character === "\n") {
+      if (character === "\r" && text[index + 1] === "\n") index++;
+      pushRow();
+    } else if (character === '"' && state === "start") {
+      state = "quoted";
+    } else if (state === "closed" || character === '"') {
+      throw new Error("CSVの引用符を読み取れませんでした。勤怠アプリから再出力してください。");
+    } else {
+      field += character;
+      state = "unquoted";
+    }
+  }
+
+  if (state === "quoted") throw new Error("CSVの引用符が閉じていません。");
+  pushRow();
+  return rows;
+}
+
+function normalize(value) {
+  return value.normalize("NFKC").trim();
+}
+
+export function decodeAttendance(bytes) {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("shift_jis", { fatal: true }).decode(bytes);
+  }
+}
+
+export function parseAttendance(text) {
+  const [header, ...rows] = readRows(text.replace(/^\uFEFF/, ""));
+  const columns = ["氏名", "日付", "勤務（分）", "場所"].map(normalize);
+  const normalizedHeader = (header || []).map(normalize);
+  const positions = columns.map((name) => normalizedHeader.indexOf(name));
+  if (positions.includes(-1) || columns.some((name) => normalizedHeader.lastIndexOf(name) !== normalizedHeader.indexOf(name))) {
+    throw new Error("勤怠CSVの「氏名」「日付」「勤務（分）」「場所」を確認してください。");
+  }
+
+  const groups = new Map();
+  const seen = new Set();
+  for (const [index, row] of rows.entries()) {
+    const line = index + 2;
+    if (row.length !== header.length) throw new Error(`CSVのデータ行 ${line} の列数が一致しません。`);
+    const [person, date, minutes, place] = positions.map((position) => normalize(row[position]));
+    if (date === "月合計" || date === "合計") continue;
+    const day = parseDate(date);
+    if (!person || !day || !/^\d+$/.test(minutes) || Number(minutes) > 1440) {
+      throw new Error(`CSVのデータ行 ${line} の氏名・日付・勤務分数を確認してください。`);
+    }
+
+    const key = JSON.stringify([person, day.slice(0, 7)]);
+    const dayKey = JSON.stringify([person, day]);
+    if (seen.has(dayKey)) throw new Error(`CSVに同じ人の ${day} が複数あります。`);
+    seen.add(dayKey);
+    if (!groups.has(key)) groups.set(key, { person, month: day.slice(0, 7), days: [] });
+    const locations = place.split(/[・,/、+]/).map((location) => location.trim()).filter(Boolean);
+    groups.get(key).days.push({
+      day,
+      minutes: Number(minutes),
+      office: locations.includes("オフィス"),
+    });
+  }
+
+  if (!groups.size) throw new Error("対象となる勤怠行がありません。");
+  return Array.from(groups.values(), (group) => ({
+    ...group,
+    days: group.days.sort((left, right) => left.day.localeCompare(right.day)),
+  }));
+}
+
+export function parseDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(value + "T00:00:00Z");
+  if (!Number.isFinite(date.getTime()) || date.getUTCFullYear() < 1901 || date.getUTCFullYear() > 9998) return null;
+  return date.toISOString().slice(0, 10) === value ? value : null;
+}
+
+export function calculateInvoice(group, hourlyRate, fare) {
+  const minutes = group.days.reduce((sum, day) => sum + day.minutes, 0);
+  const commutingDays = group.days.filter((day) => day.office && day.minutes >= 240).length;
+  const hours = minutes / 60;
+  const labor = hours * hourlyRate;
+  const transport = fare * commutingDays;
+  const tax = labor * 0.1;
+  return { minutes, hours, commutingDays, labor, transport, tax, net: labor - tax + transport, total: labor + transport };
+}

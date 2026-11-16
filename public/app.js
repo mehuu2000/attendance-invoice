@@ -1,0 +1,295 @@
+import { calculateInvoice, decodeAttendance, parseAttendance, parseDate } from "./attendance.js";
+import {
+  blankPlan, blankProfile, deserializeProfile, planFields, profileReady,
+  serializeProfile, storageKey, textFields, validateProfile,
+} from "./profile.js";
+import { makeWorkbook } from "./workbook.js";
+
+const byId = (id) => document.getElementById(id);
+const yen = new Intl.NumberFormat("ja-JP", { style: "currency", currency: "JPY" });
+const csvFile = byId("csv-file");
+const groupSelect = byId("attendance-group");
+const activePlan = byId("active-plan");
+const issueDate = byId("issue-date");
+const exportButton = byId("export-invoice");
+const profileForm = byId("profile-form");
+const planList = byId("plan-list");
+const addPlan = byId("add-plan");
+const backupFile = byId("backup-file");
+
+let profile = blankProfile();
+let hasProfile = false;
+let groups = [];
+let importVersion = 0;
+
+function message(id, text, error = false) {
+  const element = byId(id);
+  element.textContent = text;
+  element.toggleAttribute("data-error", error);
+}
+
+function showPage(page, focus = page + "-title") {
+  for (const name of ["invoice", "profile"]) byId(name + "-page").hidden = name !== page;
+  for (const button of document.querySelectorAll("nav [data-page]")) {
+    if (button.dataset.page === page) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  }
+  byId(focus).focus();
+}
+
+function download(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+function reflectPlans() {
+  const items = [...planList.querySelectorAll(".plan")];
+  items.forEach((plan, index) => {
+    const title = `プラン ${index + 1}`;
+    plan.querySelector(".plan-title").textContent = title;
+    plan.querySelector(".remove-plan").setAttribute("aria-label", title + "を削除");
+  });
+  addPlan.disabled = items.length >= 12;
+}
+
+function insertPlan(values) {
+  const fragment = byId("plan-template").content.cloneNode(true);
+  const plan = fragment.querySelector(".plan");
+  for (const input of plan.querySelectorAll("input")) input.value = values[input.dataset.field];
+  plan.querySelector(".remove-plan").addEventListener("click", () => {
+    plan.remove();
+    reflectPlans();
+    addPlan.focus();
+  });
+  planList.append(fragment);
+  reflectPlans();
+  return plan;
+}
+
+function writeProfileForm() {
+  for (const key of [...textFields, "hourlyRate"]) profileForm.elements.namedItem(key).value = profile[key];
+  planList.replaceChildren();
+  for (const plan of profile.plans) insertPlan(plan);
+  reflectPlans();
+}
+
+function readProfileForm() {
+  const form = new FormData(profileForm);
+  const fields = [...textFields, "hourlyRate"];
+  const values = Object.fromEntries(fields.map((key) => [key, form.get(key)]));
+  return validateProfile({
+    ...values,
+    plans: [...planList.querySelectorAll(".plan")].map((plan) => Object.fromEntries(
+      planFields.map((key) => [key, plan.querySelector(`[data-field="${key}"]`).value]),
+    )),
+  });
+}
+
+function refreshPlans() {
+  const initial = new Option("交通手段を選択", "");
+  activePlan.replaceChildren(initial, ...profile.plans.map((plan, index) =>
+    new Option(`${plan.label}（往復 ${yen.format(Number(plan.fare))}）`, String(index))));
+  if (profile.plans.length === 1) activePlan.value = "0";
+  byId("profile-notice").hidden = profileReady(profile);
+  byId("backup-save").disabled = !hasProfile;
+  byId("clear-profile").disabled = !hasProfile;
+  refreshInvoice();
+}
+
+function saveProfile(next) {
+  localStorage.setItem(storageKey, serializeProfile(next));
+  profile = next;
+  hasProfile = true;
+  refreshPlans();
+}
+
+function monthLabel(month) {
+  const [year, number] = month.split("-").map(Number);
+  return `${year}年${number}月`;
+}
+
+function getInvoice() {
+  const group = groups[Number(groupSelect.value)];
+  const plan = activePlan.value === "" ? null : profile.plans[Number(activePlan.value)];
+  const summary = group && calculateInvoice(group, Number(profile.hourlyRate), Number(plan?.fare || 0));
+  return { profile, group, plan, issueDate: parseDate(issueDate.value), summary };
+}
+
+function refreshInvoice() {
+  const invoice = getInvoice();
+  const { group, plan, summary } = invoice;
+  const selected = Boolean(group);
+  byId("group-field").hidden = groups.length < 2;
+  byId("plan-field").hidden = !selected || !summary.commutingDays || !profile.plans.length;
+  byId("summary-month").hidden = !selected;
+  byId("summary-month").textContent = group ? `${monthLabel(group.month)} · ${group.person}` : "";
+  byId("plan-notice").hidden = !selected || !summary.commutingDays || Boolean(profile.plans.length);
+  byId("summary-hours").textContent = selected ?
+    `${Math.floor(summary.minutes / 60)}時間${summary.minutes % 60}分` : "—";
+  byId("summary-days").textContent = selected ? `${summary.commutingDays}日` : "—";
+  const hasFare = selected && (!summary.commutingDays || plan);
+  const hasRate = selected && profile.hourlyRate !== "";
+  byId("summary-labor").textContent = hasRate ? yen.format(summary.labor) : "—";
+  byId("summary-fare").textContent = hasFare ? yen.format(summary.transport) : "—";
+  byId("summary-total").textContent = hasFare && hasRate ? yen.format(summary.total) : "—";
+  const ready = profileReady(profile);
+  let hint = "";
+  if (selected && !invoice.issueDate) hint = "有効な発行日を入力してください。";
+  else if (selected && summary.commutingDays && !plan && profile.plans.length) {
+    hint = "交通手段を選択してください。";
+  }
+  byId("export-hint").textContent = hint;
+  exportButton.hidden = !ready;
+  exportButton.disabled = !ready || !selected || !invoice.issueDate || Boolean(summary?.commutingDays && !plan);
+}
+
+async function loadAttendance(file) {
+  if (!file) return;
+  const version = ++importVersion;
+  groups = [];
+  groupSelect.replaceChildren();
+  refreshInvoice();
+  message("export-status", "");
+  message("csv-status", "CSVを読み込んでいます…");
+  try {
+    if (file.size > 5_000_000) throw new Error("5MB以下の勤怠CSVを選んでください。");
+    const text = decodeAttendance(await file.arrayBuffer());
+    if (version !== importVersion) return;
+    groups = parseAttendance(text);
+    const options = groups.map((group, index) => new Option(`${monthLabel(group.month)} · ${group.person}`, String(index)));
+    if (groups.length > 1) options.unshift(new Option("氏名と対象月を選択", "-1"));
+    groupSelect.replaceChildren(...options);
+    message("csv-status", file.name);
+  } catch (error) {
+    if (version !== importVersion) return;
+    message("csv-status", error instanceof Error ? error.message : "CSVを読み込めませんでした。", true);
+  }
+  refreshInvoice();
+}
+
+function confirmChange(heading, detail, action) {
+  const dialog = byId("confirm-dialog");
+  byId("confirm-heading").textContent = heading;
+  byId("confirm-detail").textContent = detail;
+  byId("confirm-action").textContent = action;
+  dialog.returnValue = "";
+  dialog.showModal();
+  return new Promise((resolve) => dialog.addEventListener("close", () => resolve(dialog.returnValue === "confirm"), { once: true }));
+}
+
+for (const button of document.querySelectorAll("[data-page]")) {
+  button.addEventListener("click", () => showPage(button.dataset.page, button.dataset.focus));
+}
+byId("choose-csv").addEventListener("click", () => csvFile.click());
+csvFile.addEventListener("change", () => {
+  void loadAttendance(csvFile.files[0]);
+  csvFile.value = "";
+});
+const dropArea = byId("drop-area");
+for (const event of ["dragenter", "dragover"]) dropArea.addEventListener(event, (drag) => {
+  drag.preventDefault();
+  dropArea.classList.add("dragging");
+});
+dropArea.addEventListener("dragleave", (event) => {
+  if (!event.relatedTarget || !dropArea.contains(event.relatedTarget)) dropArea.classList.remove("dragging");
+});
+dropArea.addEventListener("drop", (event) => {
+  event.preventDefault();
+  dropArea.classList.remove("dragging");
+  if (event.dataTransfer.files.length !== 1) {
+    message("csv-status", "CSVを1ファイルずつ選んでください。", true);
+    return;
+  }
+  void loadAttendance(event.dataTransfer.files[0]);
+});
+
+for (const control of [groupSelect, activePlan, issueDate]) control.addEventListener("change", () => {
+  message("export-status", "");
+  refreshInvoice();
+});
+exportButton.addEventListener("click", () => {
+  refreshInvoice();
+  if (exportButton.disabled) return;
+  try {
+    const invoice = getInvoice();
+    download(makeWorkbook(invoice), `invoice_${invoice.group.month.replace("-", "_")}.xlsx`);
+    message("export-status", "Excelをダウンロードしました。");
+  } catch (error) {
+    message("export-status", error.message || "Excelを生成できませんでした。", true);
+  }
+});
+
+addPlan.addEventListener("click", () => insertPlan(blankPlan()).querySelector("input").focus());
+profileForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  try {
+    saveProfile(readProfileForm());
+    writeProfileForm();
+    message("profile-status", profileReady(profile) ? "登録情報を保存しました。" : "保存しました。請求書を作る前に未入力の項目を確認してください。");
+  } catch (error) {
+    message("profile-status", error.message, true);
+  }
+});
+
+byId("backup-save").addEventListener("click", () => {
+  download(new Blob([serializeProfile(profile)], { type: "application/json" }), "attendance-invoice.backup.json");
+  message("backup-status", "保存済みの登録情報をダウンロードしました。");
+});
+byId("backup-open").addEventListener("click", () => backupFile.click());
+backupFile.addEventListener("change", async () => {
+  const file = backupFile.files[0];
+  backupFile.value = "";
+  if (!file) return;
+  try {
+    if (file.size > 100_000) throw new Error("バックアップのファイルサイズを確認してください。");
+    let next;
+    try {
+      next = deserializeProfile(await file.text());
+    } catch (error) {
+      throw new Error(error instanceof SyntaxError ? "バックアップJSONを読み込めませんでした。" : error.message);
+    }
+    if (!await confirmChange("登録情報を復元しますか？", "登録情報の入力内容をバックアップの内容で置き換えます。", "復元する")) return;
+    saveProfile(next);
+    writeProfileForm();
+    message("profile-status", "");
+    message("backup-status", "バックアップから登録情報を復元しました。");
+  } catch (error) {
+    message("backup-status", error.message, true);
+  }
+});
+
+byId("clear-profile").addEventListener("click", async () => {
+  if (!await confirmChange("登録情報を削除しますか？", "このブラウザに保存した登録情報を削除します。", "削除する")) return;
+  try {
+    localStorage.removeItem(storageKey);
+    profile = blankProfile();
+    hasProfile = false;
+    writeProfileForm();
+    refreshPlans();
+    message("profile-status", "");
+    message("backup-status", "登録情報を削除しました。");
+  } catch {
+    message("backup-status", "ブラウザの登録情報を削除できませんでした。", true);
+  }
+});
+
+try {
+  const saved = localStorage.getItem(storageKey);
+  if (saved) {
+    profile = deserializeProfile(saved);
+    hasProfile = true;
+  }
+} catch {
+  message("profile-status", "登録情報を読み込めませんでした。ブラウザの設定かバックアップを確認してください。", true);
+}
+issueDate.value = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit",
+}).format(new Date());
+writeProfileForm();
+refreshPlans();

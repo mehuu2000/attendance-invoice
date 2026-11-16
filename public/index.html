@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>請求書作成</title>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell top-content">
+      <div class="brand">請求書作成</div>
+      <nav aria-label="ページ">
+        <button type="button" data-page="invoice" aria-current="page">請求書を作る</button>
+        <button type="button" data-page="profile">登録情報</button>
+      </nav>
+    </div>
+  </header>
+  <main class="shell">
+    <noscript><p class="notice">請求書の作成にはブラウザのJavaScriptを有効にしてください。</p></noscript>
+    <section id="invoice-page" aria-labelledby="invoice-title">
+      <div class="intro">
+        <h1 id="invoice-title" tabindex="-1">請求書を作る</h1>
+      </div>
+      <div class="invoice-layout">
+        <article class="card">
+          <h2>勤怠CSV</h2>
+          <div id="drop-area" class="drop-area">
+            <button type="button" id="choose-csv" class="secondary">CSVを選択</button>
+            <input type="file" id="csv-file" accept=".csv,text/csv" hidden>
+          </div>
+          <p id="csv-status" class="message" role="status"></p>
+          <div class="field" id="group-field" hidden>
+            <label for="attendance-group">氏名・対象月</label>
+            <select id="attendance-group"></select>
+          </div>
+          <div class="field">
+            <label for="issue-date">発行日</label>
+            <input type="date" id="issue-date" min="1901-01-01" max="9998-12-31">
+          </div>
+          <div class="field" id="plan-field" hidden>
+            <label for="active-plan">交通手段</label>
+            <select id="active-plan"></select>
+          </div>
+          <button type="button" class="secondary" id="plan-notice" data-page="profile" data-focus="plans-title" hidden>交通手段を登録</button>
+        </article>
+        <article class="card summary">
+          <h2>請求内容</h2>
+          <p class="muted" id="summary-month" hidden></p>
+          <dl class="metrics">
+            <div><dt>勤務時間</dt><dd id="summary-hours">—</dd></div>
+            <div><dt>交通費対象</dt><dd id="summary-days">—</dd></div>
+            <div><dt>稼働分</dt><dd id="summary-labor">—</dd></div>
+            <div><dt>交通費</dt><dd id="summary-fare">—</dd></div>
+          </dl>
+          <div class="total"><span>請求金額</span><strong id="summary-total">—</strong></div>
+          <p class="muted export-hint" id="export-hint" aria-live="polite"></p>
+          <button type="button" id="profile-notice" class="primary export" data-page="profile" hidden>登録情報を入力</button>
+          <button type="button" id="export-invoice" class="primary export" hidden disabled>Excelを保存</button>
+          <p id="export-status" class="message" role="status"></p>
+        </article>
+      </div>
+    </section>
+
+    <section id="profile-page" aria-labelledby="profile-title" hidden>
+      <div class="intro">
+        <h1 id="profile-title" tabindex="-1">登録情報</h1>
+      </div>
+      <form id="profile-form" autocomplete="off">
+        <div class="profile-grid">
+          <fieldset class="card">
+            <legend>請求先と発行者</legend>
+            <div class="field"><label for="recipient">請求先の会社名</label><input id="recipient" name="recipient" maxlength="200"></div>
+            <div class="field-pair">
+              <div class="field"><label for="name">氏名</label><input id="name" name="name" maxlength="200"></div>
+              <div class="field"><label for="kana">氏名（カナ）</label><input id="kana" name="kana" maxlength="200"></div>
+            </div>
+            <div class="field-pair">
+              <div class="field"><label for="postalCode">郵便番号</label><input id="postalCode" name="postalCode" maxlength="20" inputmode="numeric"></div>
+              <div class="field"><label for="phone">電話番号</label><input id="phone" name="phone" maxlength="30" type="tel"></div>
+            </div>
+            <div class="field"><label for="address">住所</label><input id="address" name="address" maxlength="200"></div>
+            <div class="field"><label for="registration">インボイス登録番号（任意）</label><input id="registration" name="registration" maxlength="30"></div>
+          </fieldset>
+          <fieldset class="card">
+            <legend>振込先と時給</legend>
+            <div class="field"><label for="bank">銀行名</label><input id="bank" name="bank" maxlength="200"></div>
+            <div class="field-pair">
+              <div class="field"><label for="branch">支店名</label><input id="branch" name="branch" maxlength="200"></div>
+              <div class="field"><label for="branchCode">支店コード</label><input id="branchCode" name="branchCode" maxlength="8" inputmode="numeric"></div>
+            </div>
+            <div class="field"><label for="accountNumber">口座番号</label><input id="accountNumber" name="accountNumber" maxlength="30" inputmode="numeric"></div>
+            <div class="field"><label for="hourlyRate">時給（税込・円）</label><input id="hourlyRate" name="hourlyRate" type="text" inputmode="numeric" maxlength="8" pattern="[0-9]{1,8}"></div>
+          </fieldset>
+        </div>
+        <fieldset class="card plans">
+          <legend id="plans-title" tabindex="-1">交通手段</legend>
+          <div id="plan-list"></div>
+          <button id="add-plan" type="button" class="secondary">＋ プランを追加</button>
+        </fieldset>
+        <div class="actions"><button type="submit" class="primary">登録情報を保存</button><p id="profile-status" class="message" role="status"></p></div>
+      </form>
+      <article class="card backup">
+        <h2>設定のバックアップ</h2>
+        <div class="actions">
+          <button id="backup-save" type="button" class="secondary">バックアップを保存</button>
+          <button id="backup-open" type="button" class="secondary">ファイルから復元</button>
+          <button id="clear-profile" type="button" class="text-button">ブラウザの登録情報を削除</button>
+          <input type="file" id="backup-file" accept=".json,application/json" hidden>
+        </div>
+        <p id="backup-status" class="message" role="status"></p>
+      </article>
+    </section>
+  </main>
+  <template id="plan-template">
+    <div class="plan">
+      <div class="plan-top"><strong class="plan-title"></strong><button type="button" class="text-button remove-plan">削除</button></div>
+      <div class="plan-grid">
+        <label>プラン名<input data-field="label" maxlength="100"></label>
+        <label>出発地<input data-field="from" maxlength="100"></label>
+        <label>目的地<input data-field="to" maxlength="100"></label>
+        <label>交通手段<input data-field="method" maxlength="100"></label>
+        <label>往復料金（円）<input data-field="fare" maxlength="8" inputmode="numeric" pattern="[0-9]{1,8}"></label>
+      </div>
+    </div>
+  </template>
+  <dialog id="confirm-dialog" aria-labelledby="confirm-heading" aria-describedby="confirm-detail">
+    <form method="dialog">
+      <h2 id="confirm-heading"></h2>
+      <p id="confirm-detail"></p>
+      <div class="actions"><button value="cancel" class="secondary" autofocus>キャンセル</button><button value="confirm" id="confirm-action" class="primary"></button></div>
+    </form>
+  </dialog>
+</body>
+</html>
