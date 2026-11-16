@@ -21,6 +21,8 @@ npm run build
 npm start
 ```
 
-プレビューは http://127.0.0.1:4173/ です。本番サイトは https://attendance-invoice.mehuu2000.workers.dev/ です。Cloudflare Workers の Static Assets で `dist/` を配信します。更新時は `npm run build` のあと、Cloudflare にログインした状態で `npx wrangler deploy` を実行します。レスポンスヘッダーはビルド時に `public/_headers` からコピーします。
+プレビューは http://127.0.0.1:4173/ です。本番サイトは https://attendance-invoice.mehuu2000.workers.dev/ です。
+
+GitHub の `main` にコミットが入ると、Cloudflare Workers Builds が `npm run build` を実行し、`dist/` を Static Assets として自動デプロイします。ビルド結果は Cloudflare ダッシュボードの `attendance-invoice` の「デプロイ」で確認できます。レスポンスヘッダーはビルド時に `public/_headers` からコピーします。
 
 ひな形を更新するときはローカルで `python3 scripts/sanitize-template.py 入力.xlsx public/invoice-template.xlsx` を実行します。生成されたひな形から入力値が除かれていることを確認してからコミットします。
