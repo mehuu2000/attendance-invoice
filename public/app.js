@@ -153,7 +153,7 @@ function writeProfileForm() {
 }
 
 function readProfileForm() {
-  if (transportProofs.pending) throw new Error("交通費の証明画像の読み込みが終わってから保存してください。");
+  if (transportProofs.pending) throw new Error("交通経路のスクリーンショットの読み込みが終わってから保存してください。");
   const form = new FormData(profileForm);
   const fields = [...textFields, "hourlyRate"];
   const values = Object.fromEntries(fields.map((key) => [key, form.get(key)]));
@@ -185,7 +185,7 @@ function saveProfile(next) {
     localStorage.setItem(storageKey, serializeProfile(next));
   } catch (error) {
     if (error.name !== "QuotaExceededError") throw error;
-    throw new Error("交通費の証明画像がブラウザの保存容量を超えています。画像を減らすか、小さい画像を選択してください。");
+    throw new Error("交通経路のスクリーンショットがブラウザの保存容量を超えています。画像を減らすか、小さい画像を選択してください。");
   }
   profile = next;
   hasProfile = true;

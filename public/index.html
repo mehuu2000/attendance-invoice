@@ -59,9 +59,11 @@
               <input id="ai-amount" inputmode="numeric" maxlength="8" pattern="[0-9]{1,8}">
             </div>
             <div class="field proof-picker">
-              <label for="ai-image">AIツール利用料の領収書データ</label>
-              <p class="muted" id="ai-receipt-help">実際に日本円で引き落とされた金額が確認できるカード利用明細等</p>
-              <button id="ai-image-choose" type="button" class="secondary" aria-label="AIツール利用料の領収書画像を選択" aria-describedby="ai-receipt-help">画像を選択</button>
+              <ul id="ai-receipt-types" class="receipt-types">
+                <li>AIツール利用料の領収書データ</li>
+                <li>実際に日本円で引き落とされた金額が確認できるカード利用明細等</li>
+              </ul>
+              <button id="ai-image-choose" type="button" class="secondary" aria-label="AIツール利用料の画像を選択" aria-describedby="ai-receipt-types">画像を選択</button>
               <input id="ai-image" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
               <ul id="ai-image-list" class="proof-list"></ul>
               <p id="ai-image-status" class="message" role="status"></p>
@@ -122,8 +124,8 @@
           <div id="plan-list"></div>
           <button id="add-plan" type="button" class="secondary">＋ 交通手段を追加</button>
           <div class="field proof-picker">
-            <label for="transport-image">交通費の証明画像</label>
-            <button id="transport-image-choose" type="button" class="secondary" aria-label="交通費の証明画像を選択">画像を選択</button>
+            <label for="transport-image">交通経路のスクリーンショット</label>
+            <button id="transport-image-choose" type="button" class="secondary" aria-label="交通経路のスクリーンショットを選択">画像を選択</button>
             <input id="transport-image" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
             <ul id="transport-image-list" class="proof-list"></ul>
             <p id="transport-image-status" class="message" role="status"></p>
