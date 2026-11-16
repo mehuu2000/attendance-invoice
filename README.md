@@ -21,6 +21,6 @@ npm run build
 npm start
 ```
 
-プレビューは http://127.0.0.1:4173/ です。ビルド済みの `dist/` をHTTPSの静的ホスティングで配信します。Vercel向けの出力先とコンテンツセキュリティポリシーは `vercel.json` で指定しています。
+プレビューは http://127.0.0.1:4173/ です。本番では Cloudflare Workers の Static Assets で `dist/` を配信します。Cloudflare Builds には本番ブランチ `main`、ビルドコマンド `npm run build`、デプロイコマンド `npx wrangler deploy` を設定します。レスポンスヘッダーはビルド時に `public/_headers` からコピーします。
 
 ひな形を更新するときはローカルで `python3 scripts/sanitize-template.py 入力.xlsx public/invoice-template.xlsx` を実行します。生成されたひな形から入力値が除かれていることを確認してからコミットします。
