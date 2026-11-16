@@ -73,12 +73,12 @@ fieldset.ai-profile { margin-top: 16px; }
 .ai-fields { margin: 16px 0 0; padding: 7px 12px 12px; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
 .ai-fields legend { padding: 0 5px; font-weight: 700; }
 .ai-fields #ai-eligibility:empty { display: none; }
+.proof-picker > .secondary { justify-self: start; margin-top: 2px; }
 .proof-list { list-style: none; margin: 0; padding: 0; font-size: .89rem; }
 .proof-list:empty, [id$="-image-status"]:empty { display: none; }
 .proof-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 3px 0; }
 .proof-list span { overflow-wrap: anywhere; }
 .proof-list .text-button { min-height: 0; padding: 0 4px; white-space: nowrap; }
-input[type=file] { max-width: 100%; }
 #plan-list:not(:empty) { margin: 10px 0; }
 .plans > button { margin-top: 9px; }
 .plan { background: #f6f9f4; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px 12px; margin-top: 8px; }

@@ -35,21 +35,27 @@ function message(id, text, error = false) {
 
 function setupProofPicker(prefix, onChange = () => {}) {
   const input = byId(`${prefix}-image`);
+  const choose = byId(`${prefix}-image-choose`);
   const list = byId(`${prefix}-image-list`);
   const status = `${prefix}-image-status`;
   let images = [];
   let generation = 0;
 
+  function setPending(pending) {
+    input.disabled = pending;
+    choose.disabled = pending;
+  }
+
   function set(next) {
     generation++;
     images = next;
-    input.disabled = false;
+    setPending(false);
     input.value = "";
     message(status, "");
     list.replaceChildren(...images.map((image, index) => {
       const item = document.createElement("li");
       const label = document.createElement("span");
-      label.textContent = image.name || `証明画像 ${index + 1}`;
+      label.textContent = image.name || `画像 ${index + 1}`;
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "text-button";
@@ -57,7 +63,7 @@ function setupProofPicker(prefix, onChange = () => {}) {
       remove.setAttribute("aria-label", `${label.textContent}を外す`);
       remove.addEventListener("click", () => {
         set(images.filter((_, itemIndex) => itemIndex !== index));
-        input.focus();
+        choose.focus();
       });
       item.append(label, remove);
       return item;
@@ -65,11 +71,12 @@ function setupProofPicker(prefix, onChange = () => {}) {
     onChange();
   }
 
+  choose.addEventListener("click", () => input.click());
   input.addEventListener("change", async () => {
     const files = Array.from(input.files);
     if (!files.length) return;
     const operation = ++generation;
-    input.disabled = true;
+    setPending(true);
     message(status, "画像を読み込んでいます…");
     onChange();
     try {
@@ -81,7 +88,7 @@ function setupProofPicker(prefix, onChange = () => {}) {
       set([...images, ...added]);
     } catch (error) {
       if (operation !== generation) return;
-      input.disabled = false;
+      setPending(false);
       input.value = "";
       message(status, error.message, true);
       onChange();
@@ -240,7 +247,7 @@ function refreshInvoice() {
   } else if (aiEligible && !aiAmount.validity.valid) {
     hint = "AI利用額は8桁までの整数で入力してください。";
   } else if (aiEligible && aiProofs.pending) {
-    hint = "AI利用の証明画像を読み込んでいます…";
+    hint = "AIツール利用料の領収書データを読み込んでいます…";
   } else if (aiEligible && !profile.aiPlan && (summary.aiReimbursement || aiProofs.images.length)) {
     hint = "登録情報で「利用AIとプラン」を保存してください。";
   }

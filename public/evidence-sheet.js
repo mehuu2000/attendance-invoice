@@ -32,7 +32,7 @@ function relationshipPart(entries) {
 
 export function attachEvidence(archive, transport, ai) {
   const images = [...transport.map((image) => ({ image, name: "交通費の証明" })),
-    ...ai.map((image) => ({ image, name: "AI利用の証明" }))];
+    ...ai.map((image) => ({ image, name: "AIツール利用料の領収書データ" }))];
   if (!images.length) return;
 
   const sizes = images.map(({ image }) => {
