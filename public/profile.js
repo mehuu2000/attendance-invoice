@@ -1,7 +1,9 @@
+import { validateProofImage } from "./proof-images.js";
+
 export const storageKey = "attendance-invoice.profile.v1";
 export const textFields = [
   "name", "kana", "postalCode", "address", "phone", "registration",
-  "bank", "branchCode", "branch", "accountNumber",
+  "bank", "branchCode", "branch", "accountNumber", "aiPlan",
 ];
 export const planFields = ["kind", "description", "from", "to", "fare"];
 
@@ -14,6 +16,7 @@ export function blankProfile() {
     ...Object.fromEntries(textFields.map((key) => [key, ""])),
     hourlyRate: "",
     plans: [],
+    transportProofs: [],
   };
 }
 
@@ -31,13 +34,18 @@ function amount(value) {
   return value;
 }
 
-export function validateProfile(input, version = 2) {
+export function validateProfile(input, version = 3) {
   if (!input || typeof input !== "object" || !Array.isArray(input.plans) || input.plans.length > 12) {
     throw new Error("設定ファイルの形式が正しくありません。");
   }
 
-  const profile = Object.fromEntries(textFields.map((key) => [key, validatedText(input[key])]));
+  const profile = Object.fromEntries(textFields.map((key) => [key, validatedText(
+    key === "aiPlan" && version < 3 ? "" : input[key],
+  )]));
   profile.hourlyRate = amount(validatedText(input.hourlyRate));
+  const proofs = version < 3 ? [] : input.transportProofs;
+  if (!Array.isArray(proofs)) throw new Error("証明画像の形式が正しくありません。");
+  profile.transportProofs = proofs.map(validateProofImage);
   profile.plans = input.plans.map((plan) => {
     if (!plan || typeof plan !== "object") throw new Error("交通手段の形式が正しくありません。");
     let source = plan;
@@ -65,12 +73,12 @@ export function validateProfile(input, version = 2) {
 }
 
 export function serializeProfile(profile) {
-  return JSON.stringify({ version: 2, profile }, null, 2);
+  return JSON.stringify({ version: 3, profile }, null, 2);
 }
 
 export function deserializeProfile(json) {
   const data = JSON.parse(json);
-  if (data?.version !== 1 && data?.version !== 2) {
+  if (![1, 2, 3].includes(data?.version)) {
     throw new Error("このバックアップの形式には対応していません。");
   }
   return validateProfile(data.profile, data.version);

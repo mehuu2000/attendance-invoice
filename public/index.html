@@ -51,6 +51,20 @@
             <select id="active-plan"></select>
           </div>
           <button type="button" class="secondary" id="plan-notice" data-page="profile" data-focus="plans-title" hidden>交通手段を登録</button>
+          <fieldset class="ai-fields" id="ai-fields">
+            <legend>AI補助</legend>
+            <p class="muted" id="ai-eligibility" role="status"></p>
+            <div class="field">
+              <label for="ai-amount">AI利用額の合計（円）</label>
+              <input id="ai-amount" inputmode="numeric" maxlength="8" pattern="[0-9]{1,8}">
+            </div>
+            <div class="field">
+              <label for="ai-image">AI利用の証明画像</label>
+              <input id="ai-image" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+              <ul id="ai-image-list" class="proof-list"></ul>
+              <p id="ai-image-status" class="message" role="status"></p>
+            </div>
+          </fieldset>
         </article>
         <article class="card summary">
           <h2>請求内容</h2>
@@ -60,6 +74,7 @@
             <div><dt>交通費対象</dt><dd id="summary-days">—</dd></div>
             <div><dt>稼働分</dt><dd id="summary-labor">—</dd></div>
             <div><dt>交通費</dt><dd id="summary-fare">—</dd></div>
+            <div id="summary-ai-row" hidden><dt>AI補助</dt><dd id="summary-ai">—</dd></div>
             <div class="total"><dt>請求金額</dt><dd id="summary-total">—</dd></div>
           </dl>
           <p class="muted export-hint" id="export-hint" aria-live="polite"></p>
@@ -104,6 +119,16 @@
           <legend id="plans-title" tabindex="-1">交通手段</legend>
           <div id="plan-list"></div>
           <button id="add-plan" type="button" class="secondary">＋ 交通手段を追加</button>
+          <div class="field">
+            <label for="transport-image">交通費の証明画像</label>
+            <input id="transport-image" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+            <ul id="transport-image-list" class="proof-list"></ul>
+            <p id="transport-image-status" class="message" role="status"></p>
+          </div>
+        </fieldset>
+        <fieldset class="card ai-profile">
+          <legend>AI補助</legend>
+          <div class="field"><label for="aiPlan">利用AIとプラン</label><input id="aiPlan" name="aiPlan" maxlength="200"></div>
         </fieldset>
         <div class="actions">
           <button type="submit" class="primary" aria-describedby="profile-storage-note">登録情報を保存</button>

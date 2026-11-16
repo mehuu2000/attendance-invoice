@@ -3,6 +3,7 @@ import {
   blankPlan, blankProfile, deserializeProfile, planFields, profileReady,
   serializeProfile, storageKey, textFields, validateProfile,
 } from "./profile.js";
+import { maxBackupBytes, readProofImage, restoreProofImage } from "./proof-images.js";
 import { makeWorkbook } from "./workbook.js";
 
 const byId = (id) => document.getElementById(id);
@@ -16,16 +17,77 @@ const profileForm = byId("profile-form");
 const planList = byId("plan-list");
 const addPlan = byId("add-plan");
 const backupFile = byId("backup-file");
+const aiAmount = byId("ai-amount");
+const transportProofs = setupProofPicker("transport");
+const aiProofs = setupProofPicker("ai", refreshInvoice);
 
 let profile = blankProfile();
 let hasProfile = false;
 let groups = [];
 let importVersion = 0;
+let aiGroupKey;
 
 function message(id, text, error = false) {
   const element = byId(id);
   element.textContent = text;
   element.toggleAttribute("data-error", error);
+}
+
+function setupProofPicker(prefix, onChange = () => {}) {
+  const input = byId(`${prefix}-image`);
+  const list = byId(`${prefix}-image-list`);
+  const status = `${prefix}-image-status`;
+  let images = [];
+  let generation = 0;
+
+  function set(next) {
+    generation++;
+    images = next;
+    input.disabled = false;
+    input.value = "";
+    message(status, "");
+    list.replaceChildren(...images.map((image, index) => {
+      const item = document.createElement("li");
+      const label = document.createElement("span");
+      label.textContent = image.name || `証明画像 ${index + 1}`;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "text-button";
+      remove.textContent = "外す";
+      remove.setAttribute("aria-label", `${label.textContent}を外す`);
+      remove.addEventListener("click", () => {
+        set(images.filter((_, itemIndex) => itemIndex !== index));
+        input.focus();
+      });
+      item.append(label, remove);
+      return item;
+    }));
+    onChange();
+  }
+
+  input.addEventListener("change", async () => {
+    const files = Array.from(input.files);
+    if (!files.length) return;
+    const operation = ++generation;
+    input.disabled = true;
+    message(status, "画像を読み込んでいます…");
+    onChange();
+    try {
+      const added = [];
+      for (const file of files) {
+        added.push(await readProofImage(file));
+        if (operation !== generation) return;
+      }
+      set([...images, ...added]);
+    } catch (error) {
+      if (operation !== generation) return;
+      input.disabled = false;
+      input.value = "";
+      message(status, error.message, true);
+      onChange();
+    }
+  });
+  return { get images() { return images; }, get pending() { return input.disabled; }, set };
 }
 
 function showPage(page, focus = page + "-title") {
@@ -80,14 +142,17 @@ function writeProfileForm() {
   planList.replaceChildren();
   for (const plan of profile.plans) insertPlan(plan);
   reflectPlans();
+  transportProofs.set(profile.transportProofs);
 }
 
 function readProfileForm() {
+  if (transportProofs.pending) throw new Error("交通費の証明画像の読み込みが終わってから保存してください。");
   const form = new FormData(profileForm);
   const fields = [...textFields, "hourlyRate"];
   const values = Object.fromEntries(fields.map((key) => [key, form.get(key)]));
   return validateProfile({
     ...values,
+    transportProofs: transportProofs.images,
     plans: [...planList.querySelectorAll(".plan")].map((plan) => Object.fromEntries(
       planFields.map((key) => [key, plan.querySelector(`[data-field="${key}"]`).value]),
     )),
@@ -109,7 +174,12 @@ function refreshPlans() {
 }
 
 function saveProfile(next) {
-  localStorage.setItem(storageKey, serializeProfile(next));
+  try {
+    localStorage.setItem(storageKey, serializeProfile(next));
+  } catch (error) {
+    if (error.name !== "QuotaExceededError") throw error;
+    throw new Error("交通費の証明画像がブラウザの保存容量を超えています。画像を減らすか、小さい画像を選択してください。");
+  }
   profile = next;
   hasProfile = true;
   refreshPlans();
@@ -123,14 +193,30 @@ function monthLabel(month) {
 function getInvoice() {
   const group = groups[Number(groupSelect.value)];
   const plan = activePlan.value === "" ? null : profile.plans[Number(activePlan.value)];
-  const summary = group && calculateInvoice(group, Number(profile.hourlyRate), Number(plan?.fare || 0));
-  return { profile, group, plan, issueDate: parseDate(issueDate.value), summary };
+  const usage = aiAmount.validity.valid ? Number(aiAmount.value) : 0;
+  const summary = group && calculateInvoice(group, Number(profile.hourlyRate), Number(plan?.fare || 0), usage);
+  return { profile, group, plan, issueDate: parseDate(issueDate.value), summary,
+    aiEvidence: summary?.aiLabel && profile.aiPlan ? aiProofs.images : [] };
+}
+
+function refreshAiGroup() {
+  const group = groups[Number(groupSelect.value)];
+  if (!group) return;
+  const key = JSON.stringify([group.person, group.month]);
+  if (aiGroupKey !== undefined && aiGroupKey !== key) {
+    aiAmount.value = "";
+    aiProofs.set([]);
+  }
+  aiGroupKey = key;
 }
 
 function refreshInvoice() {
   const invoice = getInvoice();
   const { group, plan, summary } = invoice;
   const selected = Boolean(group);
+  const aiEligible = Boolean(summary?.aiLabel);
+  byId("ai-fields").disabled = selected && !aiEligible;
+  byId("ai-eligibility").textContent = selected ? (summary.aiLabel || "今月はAI補助の対象外です。") : "";
   byId("group-field").hidden = groups.length < 2;
   byId("plan-field").hidden = !selected || !summary.commutingDays || !profile.plans.length;
   byId("summary-month").hidden = !selected;
@@ -143,16 +229,24 @@ function refreshInvoice() {
   const hasRate = selected && profile.hourlyRate !== "";
   byId("summary-labor").textContent = hasRate ? yen.format(summary.labor) : "—";
   byId("summary-fare").textContent = hasFare ? yen.format(summary.transport) : "—";
+  byId("summary-ai-row").hidden = !summary?.aiReimbursement;
+  byId("summary-ai").textContent = summary?.aiReimbursement ? yen.format(summary.aiReimbursement) : "—";
   byId("summary-total").textContent = hasFare && hasRate ? yen.format(summary.total) : "—";
   const ready = profileReady(profile);
   let hint = "";
   if (selected && !invoice.issueDate) hint = "有効な発行日を入力してください。";
   else if (selected && summary.commutingDays && !plan && profile.plans.length) {
     hint = "交通手段を選択してください。";
+  } else if (aiEligible && !aiAmount.validity.valid) {
+    hint = "AI利用額は8桁までの整数で入力してください。";
+  } else if (aiEligible && aiProofs.pending) {
+    hint = "AI利用の証明画像を読み込んでいます…";
+  } else if (aiEligible && !profile.aiPlan && (summary.aiReimbursement || aiProofs.images.length)) {
+    hint = "登録情報で「利用AIとプラン」を保存してください。";
   }
   byId("export-hint").textContent = hint;
   exportButton.hidden = !ready;
-  exportButton.disabled = !ready || !selected || !invoice.issueDate || Boolean(summary?.commutingDays && !plan);
+  exportButton.disabled = !ready || !selected || Boolean(hint) || Boolean(summary?.commutingDays && !plan);
 }
 
 async function loadAttendance(file) {
@@ -171,6 +265,7 @@ async function loadAttendance(file) {
     const options = groups.map((group, index) => new Option(`${monthLabel(group.month)} · ${group.person}`, String(index)));
     if (groups.length > 1) options.unshift(new Option("氏名と対象月を選択", "-1"));
     groupSelect.replaceChildren(...options);
+    refreshAiGroup();
     message("csv-status", file.name);
   } catch (error) {
     if (version !== importVersion) return;
@@ -216,6 +311,11 @@ dropArea.addEventListener("drop", (event) => {
 });
 
 for (const control of [groupSelect, activePlan, issueDate]) control.addEventListener("change", () => {
+  if (control === groupSelect) refreshAiGroup();
+  message("export-status", "");
+  refreshInvoice();
+});
+aiAmount.addEventListener("input", () => {
   message("export-status", "");
   refreshInvoice();
 });
@@ -253,10 +353,13 @@ backupFile.addEventListener("change", async () => {
   backupFile.value = "";
   if (!file) return;
   try {
-    if (file.size > 100_000) throw new Error("バックアップのファイルサイズを確認してください。");
+    if (file.size > maxBackupBytes) throw new Error("バックアップのファイルサイズを確認してください。");
     let next;
     try {
       next = deserializeProfile(await file.text());
+      const images = [];
+      for (const proof of next.transportProofs) images.push(await restoreProofImage(proof));
+      next.transportProofs = images;
     } catch (error) {
       throw new Error(error instanceof SyntaxError ? "バックアップJSONを読み込めませんでした。" : error.message);
     }

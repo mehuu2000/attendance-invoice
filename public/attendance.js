@@ -104,12 +104,19 @@ export function parseDate(value) {
   return date.toISOString().slice(0, 10) === value ? value : null;
 }
 
-export function calculateInvoice(group, hourlyRate, fare) {
+export function calculateInvoice(group, hourlyRate, fare, aiUsage = 0) {
   const minutes = group.days.reduce((sum, day) => sum + day.minutes, 0);
   const commutingDays = group.days.filter((day) => day.office && day.minutes >= 240).length;
   const hours = minutes / 60;
   const labor = hours * hourlyRate;
   const transport = fare * commutingDays;
   const tax = labor * 0.1;
-  return { minutes, hours, commutingDays, labor, transport, tax, net: labor - tax + transport, total: labor + transport };
+  const aiLabel = minutes >= 65 * 60 ? "全額補助" : minutes >= 33 * 60 ? "基本 or 半額補助" : "";
+  let aiReimbursement = 0;
+  if (aiUsage > 0 && aiLabel) {
+    aiReimbursement = minutes >= 65 * 60 ? Math.min(aiUsage, 30000) :
+      Math.max(3600, Math.min(Math.floor(aiUsage / 2), 15000));
+  }
+  const total = labor + transport + aiReimbursement;
+  return { minutes, hours, commutingDays, labor, transport, tax, aiLabel, aiReimbursement, net: total - tax, total };
 }

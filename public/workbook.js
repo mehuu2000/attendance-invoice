@@ -1,11 +1,12 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "./fflate.js";
 import template from "./invoice-template.js";
+import { attachEvidence } from "./evidence-sheet.js";
 
 const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const namespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const billingSheet = "xl/worksheets/sheet1.xml";
 
-export function makeWorkbook({ profile, group, plan, issueDate, summary }) {
+export function makeWorkbook({ profile, group, plan, issueDate, summary, aiEvidence }) {
   const archive = unzipSync(Uint8Array.from(atob(template), (character) => character.charCodeAt(0)));
   const xml = new DOMParser().parseFromString(strFromU8(archive[billingSheet]), "application/xml");
   const cells = new Map(Array.from(xml.getElementsByTagNameNS(namespace, "c"), (cell) => [cell.getAttribute("r"), cell]));
@@ -35,6 +36,8 @@ export function makeWorkbook({ profile, group, plan, issueDate, summary }) {
 
   const [year, month] = group.month.split("-").map(Number);
   const dueDate = new Date(Date.UTC(year, month, 1));
+  const dueYear = `${dueDate.getUTCFullYear()}年`;
+  const dueMonth = `${dueDate.getUTCMonth() + 1}月末`;
   const route = plan?.from && plan?.to ? `（${plan.from}～${plan.to}）` : "";
   const fare = Number(plan?.fare || 0);
   const description = `交通費${route}　往復${fare}円`;
@@ -52,33 +55,56 @@ export function makeWorkbook({ profile, group, plan, issueDate, summary }) {
     J10: profile.phone,
     C9: summary.total,
     B13: description,
-    J13: `${dueDate.getUTCFullYear()}年`,
+    J13: dueYear,
     B14: String(month),
     D14: plan ? summary.commutingDays : 0,
     F14: fare,
     G14: summary.transport,
     I14: summary.transport,
-    J14: `${dueDate.getUTCMonth() + 1}月末`,
-    J15: `${dueDate.getUTCFullYear()}年`,
-    B16: String(month),
+    J14: dueMonth,
+    J15: dueYear,
+    B16: `${month}月分`,
+    C16: "",
     D16: summary.hours,
     F16: Number(profile.hourlyRate),
     G16: summary.labor - summary.tax,
     H16: summary.tax,
     I16: summary.labor,
-    J16: `${dueDate.getUTCMonth() + 1}月末`,
+    J16: dueMonth,
     G37: summary.net,
     H37: summary.tax,
     I37: summary.total,
   };
 
+  const merges = xml.getElementsByTagNameNS(namespace, "mergeCells")[0];
+  const monthMerge = xml.createElementNS(namespace, "mergeCell");
+  monthMerge.setAttribute("ref", "B16:C16");
+  merges.append(monthMerge);
+  merges.setAttribute("count", String(merges.children.length));
+
+  const aiAmount = summary.aiReimbursement;
+  if (summary.aiLabel && profile.aiPlan) {
+    Object.assign(values, {
+      B17: `${profile.aiPlan} ${summary.aiLabel}`,
+      J17: dueYear,
+      B18: month,
+      C18: "月分",
+      D18: 1,
+      E18: "個",
+      J18: dueMonth,
+    });
+    if (aiAmount) Object.assign(values, { F18: aiAmount, I18: aiAmount });
+  }
   for (const [address, value] of Object.entries(values)) addValue(address, value);
-  for (let row = 18; row <= 34; row += 2) {
+  addValue("G18", aiAmount);
+  addValue("H18", 0);
+  for (let row = 20; row <= 34; row += 2) {
     addValue(`G${row}`, 0);
     addValue(`H${row}`, 0);
   }
   addValue("G36", 0);
   addValue("H36", 0);
   archive[billingSheet] = strToU8(new XMLSerializer().serializeToString(xml));
+  attachEvidence(archive, profile.transportProofs, aiEvidence);
   return new Blob([zipSync(archive, { level: 6 })], { type: mime });
 }

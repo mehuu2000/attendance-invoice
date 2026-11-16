@@ -17,7 +17,7 @@ test("counts only office days at or above 240 minutes, including mixed days", ()
   assert.equal(group.days.length, 4);
   assert.deepEqual(calculateInvoice(group, 1500, 580), {
     minutes: 1200, hours: 20, commutingDays: 2, labor: 30000, transport: 1160,
-    tax: 3000, net: 28160, total: 31160,
+    tax: 3000, aiLabel: "", aiReimbursement: 0, net: 28160, total: 31160,
   });
 });
 
@@ -30,7 +30,27 @@ test("rejects duplicate dates and invalid calendar dates", () => {
 test("a backup preserves leading zeros and treats markup as plain text", () => {
   const profile = { ...blankProfile(), name: "<試験>", branchCode: "001", accountNumber: "0000042" };
   assert.deepEqual(deserializeProfile(serializeProfile(profile)), profile);
-  assert.throws(() => deserializeProfile('{"version":3}'), /対応/);
+  assert.throws(() => deserializeProfile('{"version":4}'), /対応/);
+});
+
+test("calculates AI subsidies at each work-time boundary and applies both caps", () => {
+  const invoice = (minutes, usage) => calculateInvoice({ days: [{ minutes }] }, 1500, 0, usage);
+  assert.equal(invoice(1979, 20000).aiLabel, "");
+  assert.equal(invoice(1979, 20000).aiReimbursement, 0);
+  assert.equal(invoice(1980, 3000).aiReimbursement, 3600);
+  assert.equal(invoice(1980, 20001).aiReimbursement, 10000);
+  assert.equal(invoice(3899, 35000).aiReimbursement, 15000);
+  assert.equal(invoice(3900, 25000).aiLabel, "全額補助");
+  assert.equal(invoice(3900, 25000).aiReimbursement, 25000);
+  assert.equal(invoice(3900, 45000).aiReimbursement, 30000);
+  assert.equal(invoice(3900, 45000).total - invoice(3900, 0).total, 30000);
+});
+
+test("upgrades version 2 profiles that do not have AI settings or proof images", () => {
+  const { aiPlan, transportProofs, ...profile } = blankProfile();
+  const restored = deserializeProfile(JSON.stringify({ version: 2, profile }));
+  assert.equal(restored.aiPlan, "");
+  assert.deepEqual(restored.transportProofs, []);
 });
 
 test("restores older backups with commute and custom routes", () => {
