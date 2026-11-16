@@ -63,8 +63,8 @@ export function makeWorkbook({ profile, group, plan, issueDate, summary, aiEvide
     I14: summary.transport,
     J14: dueMonth,
     J15: dueYear,
-    B16: `${month}月分`,
-    C16: "",
+    B16: month,
+    C16: "月分",
     D16: summary.hours,
     F16: Number(profile.hourlyRate),
     G16: summary.labor - summary.tax,
@@ -76,11 +76,9 @@ export function makeWorkbook({ profile, group, plan, issueDate, summary, aiEvide
     I37: summary.total,
   };
 
-  const merges = xml.getElementsByTagNameNS(namespace, "mergeCells")[0];
-  const monthMerge = xml.createElementNS(namespace, "mergeCell");
-  monthMerge.setAttribute("ref", "B16:C16");
-  merges.append(monthMerge);
-  merges.setAttribute("count", String(merges.children.length));
+  const monthNumberStyle = cells.get("B14").getAttribute("s");
+  cells.get("B16").setAttribute("s", monthNumberStyle);
+  cells.get("B18").setAttribute("s", monthNumberStyle);
 
   const aiAmount = summary.aiReimbursement;
   if (summary.aiLabel && profile.aiPlan) {
