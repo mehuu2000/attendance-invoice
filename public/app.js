@@ -49,19 +49,22 @@ function download(blob, filename) {
 }
 
 function reflectPlans() {
-  const items = [...planList.querySelectorAll(".plan")];
-  items.forEach((plan, index) => {
-    const title = `プラン ${index + 1}`;
-    plan.querySelector(".plan-title").textContent = title;
-    plan.querySelector(".remove-plan").setAttribute("aria-label", title + "を削除");
-  });
-  addPlan.disabled = items.length >= 12;
+  addPlan.disabled = planList.children.length >= 12;
 }
 
 function insertPlan(values) {
   const fragment = byId("plan-template").content.cloneNode(true);
   const plan = fragment.querySelector(".plan");
-  for (const input of plan.querySelectorAll("input")) input.value = values[input.dataset.field];
+  for (const input of plan.querySelectorAll("[data-field]")) input.value = values[input.dataset.field];
+  const kind = plan.querySelector("[data-field=kind]");
+  const other = plan.querySelector(".other-plan");
+  const description = other.querySelector("input");
+  function showOtherField() {
+    other.hidden = kind.value !== "other";
+    description.disabled = other.hidden;
+  }
+  kind.addEventListener("change", showOtherField);
+  showOtherField();
   plan.querySelector(".remove-plan").addEventListener("click", () => {
     plan.remove();
     reflectPlans();
@@ -93,8 +96,11 @@ function readProfileForm() {
 
 function refreshPlans() {
   const initial = new Option("交通手段を選択", "");
-  activePlan.replaceChildren(initial, ...profile.plans.map((plan, index) =>
-    new Option(`${plan.label}（往復 ${yen.format(Number(plan.fare))}）`, String(index))));
+  activePlan.replaceChildren(initial, ...profile.plans.map((plan, index) => {
+    const kind = plan.kind === "commute" ? "自宅 ↔ 会社" : plan.description;
+    const route = plan.from ? `・${plan.from} ↔ ${plan.to}` : "";
+    return new Option(`${kind}${route}（往復 ${yen.format(Number(plan.fare))}）`, String(index));
+  }));
   if (profile.plans.length === 1) activePlan.value = "0";
   byId("profile-notice").hidden = profileReady(profile);
   byId("backup-save").disabled = !hasProfile;
@@ -225,7 +231,7 @@ exportButton.addEventListener("click", () => {
   }
 });
 
-addPlan.addEventListener("click", () => insertPlan(blankPlan()).querySelector("input").focus());
+addPlan.addEventListener("click", () => insertPlan(blankPlan()).querySelector("select").focus());
 profileForm.addEventListener("submit", (event) => {
   event.preventDefault();
   try {

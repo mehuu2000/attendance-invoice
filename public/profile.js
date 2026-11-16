@@ -1,12 +1,12 @@
 export const storageKey = "attendance-invoice.profile.v1";
 export const textFields = [
-  "recipient", "name", "kana", "postalCode", "address", "phone", "registration",
+  "name", "kana", "postalCode", "address", "phone", "registration",
   "bank", "branchCode", "branch", "accountNumber",
 ];
-export const planFields = ["label", "from", "to", "method", "fare"];
+export const planFields = ["kind", "description", "from", "to", "fare"];
 
 export function blankPlan() {
-  return Object.fromEntries(planFields.map((key) => [key, ""]));
+  return { kind: "commute", description: "", from: "", to: "", fare: "" };
 }
 
 export function blankProfile() {
@@ -31,7 +31,7 @@ function amount(value) {
   return value;
 }
 
-export function validateProfile(input) {
+export function validateProfile(input, version = 2) {
   if (!input || typeof input !== "object" || !Array.isArray(input.plans) || input.plans.length > 12) {
     throw new Error("設定ファイルの形式が正しくありません。");
   }
@@ -40,27 +40,43 @@ export function validateProfile(input) {
   profile.hourlyRate = amount(validatedText(input.hourlyRate));
   profile.plans = input.plans.map((plan) => {
     if (!plan || typeof plan !== "object") throw new Error("交通手段の形式が正しくありません。");
-    const fields = Object.fromEntries(planFields.map((key) => [key, validatedText(plan[key])]));
+    let source = plan;
+    if (version === 1) {
+      const label = validatedText(plan.label);
+      const normalized = label.normalize("NFKC").replace(/[\s\uFE0E\uFE0F]/gu, "");
+      const commute = /^自宅(?:↔|⇔|<->|と)(?:会社|職場)$/u.test(normalized);
+      source = { ...plan, kind: commute ? "commute" : "other", description: commute ? "" : label };
+    }
+    const fields = Object.fromEntries(planFields.map((key) => [key, validatedText(source[key])]));
+    if (fields.kind !== "commute" && fields.kind !== "other") {
+      throw new Error("交通手段の区分を選択してください。");
+    }
+    if (fields.kind === "commute") fields.description = "";
     fields.fare = amount(fields.fare);
     return fields;
-  }).filter((plan) => Object.values(plan).some(Boolean));
-  if (profile.plans.some((plan) => !plan.label || plan.fare === "" || Boolean(plan.from) !== Boolean(plan.to))) {
-    throw new Error("交通手段のプラン名と往復料金を入力し、出発地と目的地は両方入力するか空欄にしてください。");
+  }).filter((plan) => plan.kind === "other" || plan.from || plan.to || plan.fare !== "");
+  if (profile.plans.some((plan) => plan.kind === "other" && !plan.description)) {
+    throw new Error("区分が「その他」の場合は、内容を入力してください。");
+  }
+  if (profile.plans.some((plan) => plan.fare === "" || Boolean(plan.from) !== Boolean(plan.to))) {
+    throw new Error("往復料金を入力し、出発地と目的地は両方入力するか空欄にしてください。");
   }
   return profile;
 }
 
 export function serializeProfile(profile) {
-  return JSON.stringify({ version: 1, profile }, null, 2);
+  return JSON.stringify({ version: 2, profile }, null, 2);
 }
 
 export function deserializeProfile(json) {
   const data = JSON.parse(json);
-  if (data?.version !== 1) throw new Error("このバックアップの形式には対応していません。");
-  return validateProfile(data.profile);
+  if (data?.version !== 1 && data?.version !== 2) {
+    throw new Error("このバックアップの形式には対応していません。");
+  }
+  return validateProfile(data.profile, data.version);
 }
 
 export function profileReady(profile) {
-  return ["recipient", "name", "hourlyRate", "kana", "postalCode", "address", "phone",
+  return ["name", "hourlyRate", "kana", "postalCode", "address", "phone",
     "bank", "branchCode", "branch", "accountNumber"].every((field) => profile[field] !== "");
 }

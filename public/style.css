@@ -25,8 +25,7 @@ h1 { font-size: 1.85rem; line-height: 1.3; }
 h2, fieldset.card > legend { font-size: 1.14rem; font-weight: 750; }
 .shell { width: min(100% - 48px, 1060px); margin: 0 auto; }
 .topbar { background: var(--paper); border-bottom: 1px solid var(--line); }
-.top-content { min-height: 59px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.brand { font-weight: 750; white-space: nowrap; }
+.top-content { min-height: 59px; display: flex; align-items: center; }
 nav { display: flex; gap: 5px; }
 nav button { color: var(--muted); background: transparent; border: 0; padding: 8px 14px; }
 nav button[aria-current] { color: var(--accent); background: var(--pale); }
@@ -70,9 +69,15 @@ fieldset.plans, .backup { margin-top: 16px; }
 #plan-list:not(:empty) { margin: 10px 0; }
 .plans > button { margin-top: 9px; }
 .plan { background: #f6f9f4; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px 12px; margin-top: 8px; }
-.plan-top { display: flex; align-items: center; justify-content: space-between; }
-.plan-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.plan-grid { display: grid; grid-template-columns: minmax(120px, .8fr) minmax(0, 2fr) minmax(145px, 1fr); gap: 10px 14px; }
 .plan-grid label { display: grid; gap: 3px; }
+.route-fields, .fare-fields { display: grid; align-items: end; gap: 8px; }
+.route-fields { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.route-fields > span { color: var(--accent); line-height: 40px; }
+.fare-fields { grid-template-columns: minmax(0, 1fr) auto; }
+.other-plan { grid-column: 1 / -1; }
+.remove-plan { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--line); color: #753c32; background: var(--paper); }
+.remove-plan:hover { background: #f7eeeb; }
 .actions { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .actions .message { margin: 0; }
 dialog { border: 1px solid var(--line); border-radius: 12px; padding: 22px; max-width: min(410px, 90vw); color: var(--ink); }
@@ -82,9 +87,8 @@ dialog p { margin-top: 7px; }
   .shell { width: min(100% - 28px, 570px); }
   .invoice-layout, .profile-grid { grid-template-columns: 1fr; }
   .intro { margin-top: 28px; }
-  .plan-grid { grid-template-columns: 1fr 1fr; }
+  .plan-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 400px) {
-  .top-content { align-items: flex-start; flex-direction: column; padding: 10px 0; gap: 6px; }
   .card { padding: 16px; }
 }

@@ -13,7 +13,6 @@
 <body>
   <header class="topbar">
     <div class="shell top-content">
-      <div class="brand">請求書作成</div>
       <nav aria-label="ページ">
         <button type="button" data-page="invoice" aria-current="page">請求書を作る</button>
         <button type="button" data-page="profile">登録情報</button>
@@ -73,8 +72,7 @@
       <form id="profile-form" autocomplete="off">
         <div class="profile-grid">
           <fieldset class="card">
-            <legend>請求先と発行者</legend>
-            <div class="field"><label for="recipient">請求先の会社名</label><input id="recipient" name="recipient" maxlength="200"></div>
+            <legend>発行者</legend>
             <div class="field-pair">
               <div class="field"><label for="name">氏名</label><input id="name" name="name" maxlength="200"></div>
               <div class="field"><label for="kana">氏名（カナ）</label><input id="kana" name="kana" maxlength="200"></div>
@@ -100,7 +98,7 @@
         <fieldset class="card plans">
           <legend id="plans-title" tabindex="-1">交通手段</legend>
           <div id="plan-list"></div>
-          <button id="add-plan" type="button" class="secondary">＋ プランを追加</button>
+          <button id="add-plan" type="button" class="secondary">＋ 交通手段を追加</button>
         </fieldset>
         <div class="actions"><button type="submit" class="primary">登録情報を保存</button><p id="profile-status" class="message" role="status"></p></div>
       </form>
@@ -118,13 +116,27 @@
   </main>
   <template id="plan-template">
     <div class="plan">
-      <div class="plan-top"><strong class="plan-title"></strong><button type="button" class="text-button remove-plan">削除</button></div>
       <div class="plan-grid">
-        <label>プラン名<input data-field="label" maxlength="100"></label>
-        <label>出発地<input data-field="from" maxlength="100"></label>
-        <label>目的地<input data-field="to" maxlength="100"></label>
-        <label>交通手段<input data-field="method" maxlength="100"></label>
-        <label>往復料金（円）<input data-field="fare" maxlength="8" inputmode="numeric" pattern="[0-9]{1,8}"></label>
+        <label>区分
+          <select data-field="kind">
+            <option value="commute">自宅 ↔ 会社</option>
+            <option value="other">その他</option>
+          </select>
+        </label>
+        <div class="route-fields">
+          <label>出発地<input data-field="from" maxlength="100"></label>
+          <span aria-hidden="true">↔</span>
+          <label>目的地<input data-field="to" maxlength="100"></label>
+        </div>
+        <div class="fare-fields">
+          <label>往復料金（円）<input data-field="fare" maxlength="8" inputmode="numeric" pattern="[0-9]{1,8}"></label>
+          <button type="button" class="remove-plan" aria-label="交通手段を削除">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 7h16m-10-3h4m-8 3 1 13h10l1-13m-8 4v5m4-5v5"/>
+            </svg>
+          </button>
+        </div>
+        <label class="other-plan" hidden>その他の内容<input data-field="description" maxlength="200"></label>
       </div>
     </div>
   </template>

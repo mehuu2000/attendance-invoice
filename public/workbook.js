@@ -40,7 +40,7 @@ export function makeWorkbook({ profile, group, plan, issueDate, summary }) {
   const description = `交通費${route}　往復${fare}円`;
   const issueSerial = Date.parse(issueDate + "T00:00:00Z") / 86400000 + 25569;
   const values = {
-    B2: profile.recipient,
+    B2: "株式会社アルファオメガ",
     K2: issueSerial,
     C5: `${profile.bank}    店番：${profile.branchCode}(${profile.branch})`,
     C6: profile.accountNumber,

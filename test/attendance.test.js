@@ -28,7 +28,27 @@ test("rejects duplicate dates and invalid calendar dates", () => {
 });
 
 test("a backup preserves leading zeros and treats markup as plain text", () => {
-  const profile = { ...blankProfile(), recipient: "<試験>", branchCode: "001", accountNumber: "0000042" };
+  const profile = { ...blankProfile(), name: "<試験>", branchCode: "001", accountNumber: "0000042" };
   assert.deepEqual(deserializeProfile(serializeProfile(profile)), profile);
-  assert.throws(() => deserializeProfile('{"version":2}'), /対応/);
+  assert.throws(() => deserializeProfile('{"version":3}'), /対応/);
+});
+
+test("restores older backups with commute and custom routes", () => {
+  const profile = {
+    ...blankProfile(),
+    recipient: "旧請求先",
+    plans: [
+      { label: "自宅↔︎会社", from: "A駅", to: "B駅", method: "電車", fare: "580" },
+      { label: "イベント会場", from: "", to: "", method: "", fare: "0" },
+    ],
+  };
+  const restored = deserializeProfile(JSON.stringify({ version: 1, profile }));
+  assert.deepEqual(restored, {
+    ...blankProfile(),
+    plans: [
+      { kind: "commute", description: "", from: "A駅", to: "B駅", fare: "580" },
+      { kind: "other", description: "イベント会場", from: "", to: "", fare: "0" },
+    ],
+  });
+  assert.deepEqual(deserializeProfile(serializeProfile(restored)), restored);
 });
