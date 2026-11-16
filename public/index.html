@@ -55,7 +55,7 @@
             <legend>AI補助</legend>
             <p class="muted" id="ai-eligibility" role="status"></p>
             <div class="field">
-              <label for="ai-amount">AI利用額の合計（円）</label>
+              <label for="ai-amount">AI補助の請求合計額（円）</label>
               <input id="ai-amount" inputmode="numeric" maxlength="8" pattern="[0-9]{1,8}">
             </div>
             <div class="field proof-picker">
@@ -133,7 +133,7 @@
         </fieldset>
         <fieldset class="card ai-profile">
           <legend>AI補助</legend>
-          <div class="field"><label for="aiPlan">利用AIとプラン</label><input id="aiPlan" name="aiPlan" maxlength="200"></div>
+          <div class="field"><label for="aiPlan">利用AIとプラン</label><input id="aiPlan" name="aiPlan" maxlength="200" placeholder="ChatGPT Plus"></div>
         </fieldset>
         <div class="actions">
           <button type="submit" class="primary" aria-describedby="profile-storage-note">登録情報を保存</button>

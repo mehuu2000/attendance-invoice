@@ -245,7 +245,7 @@ function refreshInvoice() {
   else if (selected && summary.commutingDays && !plan && profile.plans.length) {
     hint = "交通手段を選択してください。";
   } else if (aiEligible && !aiAmount.validity.valid) {
-    hint = "AI利用額は8桁までの整数で入力してください。";
+    hint = "AI補助の請求合計額は8桁までの整数で入力してください。";
   } else if (aiEligible && aiProofs.pending) {
     hint = "AIツール利用料の領収書データを読み込んでいます…";
   } else if (aiEligible && !profile.aiPlan && (summary.aiReimbursement || aiProofs.images.length)) {
