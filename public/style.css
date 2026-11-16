@@ -57,6 +57,9 @@ input[type=date] { max-width: 210px; }
 .primary, .secondary, .text-button { border: 1px solid transparent; padding: 8px 14px; min-height: 39px; }
 .primary { color: var(--accent); background: var(--primary-fill); border-color: #a7c9a9; }
 .primary:not(:disabled):hover { background: #b8ddbf; }
+.save-button:not(:disabled) { color: #23452d; background: #a1d6a9; border-color: #6a9c73; }
+.save-button:not(:disabled):hover { background: #8ecb97; }
+.save-button:not(:disabled):active { background: #81bf8a; }
 .secondary { color: var(--accent); background: #f2f8f1; border-color: #a7c5aa; }
 .secondary:not(:disabled):hover { background: var(--pale); }
 .text-button { color: #753c32; background: transparent; text-decoration: underline; text-underline-offset: 3px; }
@@ -97,9 +100,7 @@ fieldset.ai-profile { margin-top: 16px; }
 .remove-plan:hover { background: #f7eeeb; }
 .actions { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .actions .message { margin: 0; }
-.profile-save { min-width: 7rem; color: #23452d; background: #a1d6a9; border-color: #6a9c73; }
-.profile-save:not(:disabled):hover { background: #8ecb97; }
-.profile-save:not(:disabled):active { background: #81bf8a; }
+.profile-save { min-width: 7rem; }
 .profile-storage-note { margin-top: 6px; }
 dialog { border: 1px solid var(--line); border-radius: 12px; padding: 22px; max-width: min(410px, 90vw); color: var(--ink); }
 dialog::backdrop { background: #26382c72; }
