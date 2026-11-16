@@ -45,12 +45,13 @@ input::placeholder { color: #647468; }
 input[type=date] { max-width: 210px; }
 .summary > p:first-of-type { margin-top: 5px; min-height: 1.45em; }
 .metrics { margin: 15px 0 0; }
-.metrics > div, .total { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.metrics > div { border-bottom: 1px solid #e8eee6; padding: 8px 0; }
+.metrics > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 8px 0; }
+.metrics > div + div { border-top: 1px solid #e8eee6; }
 .metrics dt { color: var(--muted); }
 .metrics dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
-.total { background: var(--pale); color: var(--accent); margin-top: 13px; padding: 9px 12px; border-radius: 7px; font-weight: 700; }
-.total strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.metrics > .total { border-color: #c2cfc1; margin-top: 3px; padding-top: 11px; }
+.total dt { color: var(--ink); font-weight: 700; }
+.total dd { font-size: 1.2rem; }
 .primary, .secondary, .text-button { border: 1px solid transparent; padding: 8px 14px; min-height: 39px; }
 .primary { color: var(--accent); background: var(--primary-fill); border-color: #a7c9a9; }
 .primary:not(:disabled):hover { background: #b8ddbf; }
