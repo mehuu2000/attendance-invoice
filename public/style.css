@@ -36,6 +36,8 @@ main { padding-bottom: 45px; }
 .drop-area { border: 1px dashed #b2c5b3; border-radius: 8px; background: #f6f9f4; margin-top: 12px; padding: 25px 12px; text-align: center; }
 .drop-area.dragging { outline: 2px solid #61816c; background: var(--primary-fill); }
 .muted { color: var(--muted); font-size: .89rem; }
+.csv-help { margin-top: 6px; }
+.csv-help a { color: var(--accent); text-underline-offset: 3px; }
 .field { display: grid; gap: 5px; margin-top: 12px; }
 .field label, .plan-grid label { font-size: .9rem; font-weight: 700; }
 input:not([type=file]):not([type=checkbox]), select { width: 100%; min-height: 40px; padding: 7px 10px; background: #fff; border: 1px solid #c2cfc1; color: var(--ink); min-width: 0; }
