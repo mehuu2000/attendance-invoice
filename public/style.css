@@ -8,8 +8,8 @@
   --muted: #56665b;
   --line: #dce5da;
   --accent: #355748;
-  --pale: #edf4e9;
-  --primary-fill: #dcebdc;
+  --pale: #e2f0e1;
+  --primary-fill: #c6e4c9;
   --paper: #fff;
 }
 * { box-sizing: border-box; }
@@ -51,9 +51,9 @@ input[type=date] { max-width: 210px; }
 .total { background: var(--pale); color: var(--accent); margin-top: 13px; padding: 9px 12px; border-radius: 7px; font-weight: 700; }
 .total strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
 .primary, .secondary, .text-button { border: 1px solid transparent; padding: 8px 14px; min-height: 39px; }
-.primary { color: var(--accent); background: var(--primary-fill); border-color: #bdd2bb; }
-.primary:not(:disabled):hover { background: #d2e5d0; }
-.secondary { color: var(--accent); background: #fff; border-color: #b2c5b3; }
+.primary { color: var(--accent); background: var(--primary-fill); border-color: #a7c9a9; }
+.primary:not(:disabled):hover { background: #b8ddbf; }
+.secondary { color: var(--accent); background: #f2f8f1; border-color: #a7c5aa; }
 .secondary:not(:disabled):hover { background: var(--pale); }
 .text-button { color: #753c32; background: transparent; text-decoration: underline; text-underline-offset: 3px; }
 .export { width: 100%; margin-top: 12px; }
