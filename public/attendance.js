@@ -144,14 +144,14 @@ export function parseDate(value) {
 export function calculateInvoice(group, hourlyRate, fare, aiUsage = 0) {
   const minutes = group.days.reduce((sum, day) => sum + day.minutes, 0);
   const commutingDays = group.days.filter((day) => day.commutingEligible).length;
-  const hours = minutes / 60;
+  const hours = Math.ceil(minutes / 15) / 4;
   const labor = hours * hourlyRate;
   const transport = fare * commutingDays;
   const tax = labor * 0.1;
-  const aiLabel = minutes >= 65 * 60 ? "全額補助" : minutes >= 33 * 60 ? "基本 or 半額補助" : "";
+  const aiLabel = hours >= 65 ? "全額補助" : hours >= 33 ? "基本 or 半額補助" : "";
   let aiReimbursement = 0;
   if (aiUsage > 0 && aiLabel) {
-    aiReimbursement = minutes >= 65 * 60 ? Math.min(aiUsage, 30000) :
+    aiReimbursement = hours >= 65 ? Math.min(aiUsage, 30000) :
       Math.max(3600, Math.min(Math.floor(aiUsage / 2), 15000));
   }
   const total = labor + transport + aiReimbursement;

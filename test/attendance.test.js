@@ -49,7 +49,8 @@ test("combines same-day work segments before checking commuting eligibility", ()
     assert.equal(summary.minutes, 1329);
     assert.equal(summary.commutingDays, 2);
     assert.equal(summary.transport, 1160);
-    assert.equal(summary.labor, 33225);
+    assert.equal(summary.hours, 22.25);
+    assert.equal(summary.labor, 33375);
   }
 });
 
@@ -128,13 +129,43 @@ test("a backup preserves leading zeros and treats markup as plain text", () => {
   assert.throws(() => deserializeProfile('{"version":4}'), /対応/);
 });
 
+test("rounds the monthly sum up to quarter hours for hourly billing", () => {
+  for (const [minutes, hours] of [
+    [0, 0], [1, 0.25], [14, 0.25], [15, 0.25], [16, 0.5], [19, 0.5],
+    [29, 0.5], [30, 0.5], [31, 0.75], [44, 0.75], [45, 0.75],
+    [46, 1], [59, 1], [60, 1], [3900, 65], [3914, 65.25],
+  ]) {
+    const summary = calculateInvoice({ days: [{ minutes }] }, 1500, 0);
+    assert.equal(summary.minutes, minutes);
+    assert.equal(summary.hours, hours);
+    assert.equal(summary.labor, hours * 1500);
+    assert.equal(summary.total, summary.labor);
+  }
+  const monthly = calculateInvoice({ days: [{ minutes: 1 }, { minutes: 1 }] }, 1500, 0);
+  assert.equal(monthly.hours, 0.25);
+  assert.equal(monthly.labor, 375);
+});
+
+test("uses actual office work for transport even when billable hours round up", () => {
+  const [group] = parseAttendance(header + "試験用,2026-11-13,239,オフィス,");
+  const summary = calculateInvoice(group, 1500, 580);
+  assert.equal(summary.hours, 4);
+  assert.equal(summary.commutingDays, 0);
+  assert.equal(summary.transport, 0);
+});
+
 test("calculates AI subsidies at each work-time boundary and applies both caps", () => {
   const invoice = (minutes, usage) => calculateInvoice({ days: [{ minutes }] }, 1500, 0, usage);
-  assert.equal(invoice(1979, 20000).aiLabel, "");
-  assert.equal(invoice(1979, 20000).aiReimbursement, 0);
-  assert.equal(invoice(1980, 3000).aiReimbursement, 3600);
-  assert.equal(invoice(1980, 20001).aiReimbursement, 10000);
-  assert.equal(invoice(3899, 35000).aiReimbursement, 15000);
+  assert.equal(invoice(1965, 20000).aiLabel, "");
+  assert.equal(invoice(1965, 20000).aiReimbursement, 0);
+  assert.equal(invoice(1966, 3000).hours, 33);
+  assert.equal(invoice(1966, 3000).aiReimbursement, 3600);
+  assert.equal(invoice(1966, 20001).aiReimbursement, 10000);
+  assert.equal(invoice(3885, 35000).aiReimbursement, 15000);
+  assert.equal(invoice(3886, 25000).hours, 65);
+  assert.equal(invoice(3886, 25000).aiLabel, "全額補助");
+  assert.equal(invoice(3886, 25000).aiReimbursement, 25000);
+  assert.equal(invoice(3886, 45000).aiReimbursement, 30000);
   assert.equal(invoice(3900, 25000).aiLabel, "全額補助");
   assert.equal(invoice(3900, 25000).aiReimbursement, 25000);
   assert.equal(invoice(3900, 45000).aiReimbursement, 30000);

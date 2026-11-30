@@ -8,6 +8,9 @@ import { makeWorkbook } from "./workbook.js";
 
 const byId = (id) => document.getElementById(id);
 const yen = new Intl.NumberFormat("ja-JP", { style: "currency", currency: "JPY" });
+const hoursFormat = new Intl.NumberFormat("ja-JP", {
+  useGrouping: false, minimumFractionDigits: 1, maximumFractionDigits: 2,
+});
 const csvFile = byId("csv-file");
 const groupSelect = byId("attendance-group");
 const activePlan = byId("active-plan");
@@ -229,8 +232,7 @@ function refreshInvoice() {
   byId("summary-month").hidden = !selected;
   byId("summary-month").textContent = group ? `${monthLabel(group.month)} · ${group.person}` : "";
   byId("plan-notice").hidden = !selected || !summary.commutingDays || Boolean(profile.plans.length);
-  byId("summary-hours").textContent = selected ?
-    `${Math.floor(summary.minutes / 60)}時間${summary.minutes % 60}分` : "—";
+  byId("summary-hours").textContent = selected ? `${hoursFormat.format(summary.hours)}h` : "—";
   byId("summary-days").textContent = selected ? `${summary.commutingDays}日` : "—";
   const hasFare = selected && (!summary.commutingDays || plan);
   const hasRate = selected && profile.hourlyRate !== "";
