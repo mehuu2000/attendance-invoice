@@ -81,7 +81,8 @@ export function makeWorkbook({ profile, group, plan, issueDate, summary, aiEvide
   cells.get("B18").setAttribute("s", monthNumberStyle);
 
   const aiAmount = summary.aiReimbursement;
-  if (summary.aiLabel && profile.aiPlan) {
+  const includeAi = aiAmount > 0 && summary.aiLabel && profile.aiPlan;
+  if (includeAi) {
     Object.assign(values, {
       B17: `${profile.aiPlan} ${summary.aiLabel}`,
       J17: dueYear,
@@ -89,9 +90,10 @@ export function makeWorkbook({ profile, group, plan, issueDate, summary, aiEvide
       C18: "月分",
       D18: 1,
       E18: "個",
+      F18: aiAmount,
+      I18: aiAmount,
       J18: dueMonth,
     });
-    if (aiAmount) Object.assign(values, { F18: aiAmount, I18: aiAmount });
   }
   for (const [address, value] of Object.entries(values)) addValue(address, value);
   addValue("G18", aiAmount);
@@ -103,6 +105,6 @@ export function makeWorkbook({ profile, group, plan, issueDate, summary, aiEvide
   addValue("G36", 0);
   addValue("H36", 0);
   archive[billingSheet] = strToU8(new XMLSerializer().serializeToString(xml));
-  attachEvidence(archive, profile.transportProofs, aiEvidence);
+  attachEvidence(archive, profile.transportProofs, includeAi ? aiEvidence : []);
   return new Blob([zipSync(archive, { level: 6 })], { type: mime });
 }

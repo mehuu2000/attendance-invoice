@@ -206,7 +206,7 @@ function getInvoice() {
   const usage = aiAmount.validity.valid ? Number(aiAmount.value) : 0;
   const summary = group && calculateInvoice(group, Number(profile.hourlyRate), Number(plan?.fare || 0), usage);
   return { profile, group, plan, issueDate: parseDate(issueDate.value), summary,
-    aiEvidence: summary?.aiLabel && profile.aiPlan ? aiProofs.images : [] };
+    aiEvidence: summary?.aiReimbursement > 0 && profile.aiPlan ? aiProofs.images : [] };
 }
 
 function refreshAiGroup() {
