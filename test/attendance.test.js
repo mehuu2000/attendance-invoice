@@ -21,10 +21,61 @@ test("counts only office days at or above 240 minutes, including mixed days", ()
   });
 });
 
-test("rejects duplicate dates and invalid calendar dates", () => {
-  const entry = "試験用,2026-11-01,240,オフィス,";
-  assert.throws(() => parseAttendance(header + entry + "\n" + entry), /複数/);
+test("combines same-day work segments before checking commuting eligibility", () => {
+  const rows = [
+    "試験用,2026-11-13,70,リモート,",
+    "試験用,2026-11-13,240,オフィス,",
+    "試験用,2026-11-14,120,オフィス,",
+    "試験用,2026-11-14,120,リモート,",
+    "試験用,2026-11-15,119,オフィス,",
+    "試験用,2026-11-15,120,リモート,",
+    "試験用,2026-11-16,120,オフィス,",
+    "試験用,2026-11-16,120,オフィス,",
+    "試験用,2026-11-17,240,リモート,",
+    "試験用,2026-11-17,60,リモート,",
+    "試験用,月合計,1329,,",
+  ];
+  for (const entries of [rows, rows.toReversed()]) {
+    const [group] = parseAttendance(header + entries.join("\r\n"));
+    assert.deepEqual(group.days, [
+      { day: "2026-11-13", minutes: 310, office: true },
+      { day: "2026-11-14", minutes: 240, office: true },
+      { day: "2026-11-15", minutes: 239, office: true },
+      { day: "2026-11-16", minutes: 240, office: true },
+      { day: "2026-11-17", minutes: 300, office: false },
+    ]);
+    const summary = calculateInvoice(group, 1500, 580);
+    assert.equal(summary.minutes, 1329);
+    assert.equal(summary.commutingDays, 3);
+    assert.equal(summary.transport, 1740);
+    assert.equal(summary.labor, 33225);
+  }
+});
+
+test("combines segments only within the same person and month", () => {
+  const groups = parseAttendance(header + [
+    "試験用A,2026-11-13,70,リモート,",
+    "試験用B,2026-11-13,180,リモート,",
+    "試験用A,2026-12-13,60,リモート,",
+    "試験用A,2026-11-13,240,オフィス,",
+    "試験用B,2026-11-13,120,オフィス,",
+    "試験用A,2026-12-13,30,リモート,",
+  ].join("\n"));
+  assert.deepEqual(groups, [
+    { person: "試験用A", month: "2026-11", days: [{ day: "2026-11-13", minutes: 310, office: true }] },
+    { person: "試験用B", month: "2026-11", days: [{ day: "2026-11-13", minutes: 300, office: true }] },
+    { person: "試験用A", month: "2026-12", days: [{ day: "2026-12-13", minutes: 90, office: false }] },
+  ]);
+});
+
+test("rejects invalid dates and invalid minutes in additional same-day rows", () => {
   assert.throws(() => parseAttendance(header + "試験用,2026-11-31,240,オフィス,"), /日付/);
+  for (const minutes of ["-1", "240.5", "1441", "不明"]) {
+    assert.throws(() => parseAttendance(header + [
+      "試験用,2026-11-13,70,リモート,",
+      `試験用,2026-11-13,${minutes},オフィス,`,
+    ].join("\n")), /勤務分数/);
+  }
 });
 
 test("a backup preserves leading zeros and treats markup as plain text", () => {

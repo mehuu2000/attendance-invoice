@@ -66,7 +66,6 @@ export function parseAttendance(text) {
   }
 
   const groups = new Map();
-  const seen = new Set();
   for (const [index, row] of rows.entries()) {
     const line = index + 2;
     if (row.length !== header.length) throw new Error(`CSVのデータ行 ${line} の列数が一致しません。`);
@@ -78,22 +77,19 @@ export function parseAttendance(text) {
     }
 
     const key = JSON.stringify([person, day.slice(0, 7)]);
-    const dayKey = JSON.stringify([person, day]);
-    if (seen.has(dayKey)) throw new Error(`CSVに同じ人の ${day} が複数あります。`);
-    seen.add(dayKey);
-    if (!groups.has(key)) groups.set(key, { person, month: day.slice(0, 7), days: [] });
+    if (!groups.has(key)) groups.set(key, { person, month: day.slice(0, 7), days: new Map() });
+    const days = groups.get(key).days;
+    const attendance = days.get(day) || { day, minutes: 0, office: false };
     const locations = place.split(/[・,/、+]/).map((location) => location.trim()).filter(Boolean);
-    groups.get(key).days.push({
-      day,
-      minutes: Number(minutes),
-      office: locations.includes("オフィス"),
-    });
+    attendance.minutes += Number(minutes);
+    attendance.office ||= locations.includes("オフィス");
+    days.set(day, attendance);
   }
 
   if (!groups.size) throw new Error("対象となる勤怠行がありません。");
   return Array.from(groups.values(), (group) => ({
     ...group,
-    days: group.days.sort((left, right) => left.day.localeCompare(right.day)),
+    days: Array.from(group.days.values()).sort((left, right) => left.day.localeCompare(right.day)),
   }));
 }
 
