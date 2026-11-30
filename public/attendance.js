@@ -61,6 +61,7 @@ export function parseAttendance(text) {
   const columns = ["氏名", "日付", "勤務（分）", "場所"].map(normalize);
   const normalizedHeader = (header || []).map(normalize);
   const positions = columns.map((name) => normalizedHeader.indexOf(name));
+  const startPosition = normalizedHeader.indexOf(normalize("出勤（JST）"));
   if (positions.includes(-1) || columns.some((name) => normalizedHeader.lastIndexOf(name) !== normalizedHeader.indexOf(name))) {
     throw new Error("勤怠CSVの「氏名」「日付」「勤務（分）」「場所」を確認してください。");
   }
@@ -79,18 +80,58 @@ export function parseAttendance(text) {
     const key = JSON.stringify([person, day.slice(0, 7)]);
     if (!groups.has(key)) groups.set(key, { person, month: day.slice(0, 7), days: new Map() });
     const days = groups.get(key).days;
-    const attendance = days.get(day) || { day, minutes: 0, office: false };
+    const attendance = days.get(day) || { day, minutes: 0, office: false, segments: [] };
     const locations = place.split(/[・,/、+]/).map((location) => location.trim()).filter(Boolean);
+    const office = locations.includes("オフィス");
     attendance.minutes += Number(minutes);
-    attendance.office ||= locations.includes("オフィス");
+    attendance.office ||= office;
+    attendance.segments.push({
+      minutes: Number(minutes),
+      office,
+      start: normalize(row[startPosition] || ""),
+    });
     days.set(day, attendance);
   }
 
   if (!groups.size) throw new Error("対象となる勤怠行がありません。");
   return Array.from(groups.values(), (group) => ({
     ...group,
-    days: Array.from(group.days.values()).sort((left, right) => left.day.localeCompare(right.day)),
+    days: Array.from(group.days.values()).sort((left, right) => left.day.localeCompare(right.day))
+      .map((attendance) => ({
+        day: attendance.day,
+        minutes: attendance.minutes,
+        office: attendance.office,
+        commutingEligible: canClaimTransport(attendance),
+      })),
   }));
+}
+
+function canClaimTransport({ day, minutes, segments }) {
+  const officeMinutes = segments.filter((segment) => segment.office)
+    .reduce((sum, segment) => sum + segment.minutes, 0);
+  if (officeMinutes >= 240) return true;
+  const worked = segments.filter((segment) => segment.minutes > 0);
+  if (minutes < 240 || !worked.some((segment) => segment.office)) return false;
+  const ordered = worked.map((segment) => ({ ...segment, start: parseStartTime(segment.start) }))
+    .sort((left, right) => left.start - right.start);
+  if (ordered.some((segment, index) => !Number.isFinite(segment.start) ||
+    (index > 0 && segment.start === ordered[index - 1].start && segment.office !== ordered[index - 1].office))) {
+    throw new Error(`CSVの ${day} の「出勤（JST）」を確認してください。出社とリモートの順序を判定できません。`);
+  }
+  let workedMinutes = 0;
+  for (const segment of ordered) {
+    workedMinutes += segment.minutes;
+    if (segment.office && workedMinutes >= 240) return true;
+  }
+  return false;
+}
+
+function parseStartTime(value) {
+  const match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value);
+  if (!match || !parseDate(match[1]) || Number(match[2]) > 23 || Number(match[3]) > 59 || Number(match[4] || 0) > 59) {
+    return NaN;
+  }
+  return Date.parse(`${match[1]}T${match[2]}:${match[3]}:${match[4] || "00"}+09:00`);
 }
 
 export function parseDate(value) {
@@ -102,7 +143,7 @@ export function parseDate(value) {
 
 export function calculateInvoice(group, hourlyRate, fare, aiUsage = 0) {
   const minutes = group.days.reduce((sum, day) => sum + day.minutes, 0);
-  const commutingDays = group.days.filter((day) => day.office && day.minutes >= 240).length;
+  const commutingDays = group.days.filter((day) => day.commutingEligible).length;
   const hours = minutes / 60;
   const labor = hours * hourlyRate;
   const transport = fare * commutingDays;

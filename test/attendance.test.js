@@ -4,6 +4,7 @@ import { calculateInvoice, parseAttendance } from "../public/attendance.js";
 import { blankProfile, deserializeProfile, serializeProfile } from "../public/profile.js";
 
 const header = "\uFEFF氏名,日付,勤務（分）,場所,確認事項\r\n";
+const timedHeader = "\uFEFF氏名,日付,勤務（分）,場所,出勤（JST）\r\n";
 
 test("counts only office days at or above 240 minutes, including mixed days", () => {
   const [group] = parseAttendance(header + [
@@ -23,12 +24,12 @@ test("counts only office days at or above 240 minutes, including mixed days", ()
 
 test("combines same-day work segments before checking commuting eligibility", () => {
   const rows = [
-    "試験用,2026-11-13,70,リモート,",
-    "試験用,2026-11-13,240,オフィス,",
-    "試験用,2026-11-14,120,オフィス,",
-    "試験用,2026-11-14,120,リモート,",
-    "試験用,2026-11-15,119,オフィス,",
-    "試験用,2026-11-15,120,リモート,",
+    "試験用,2026-11-13,70,リモート,2026-11-13 10:00",
+    "試験用,2026-11-13,240,オフィス,2026-11-13 16:29",
+    "試験用,2026-11-14,120,オフィス,2026-11-14 09:00",
+    "試験用,2026-11-14,120,リモート,2026-11-14 13:00",
+    "試験用,2026-11-15,119,オフィス,2026-11-15 09:00",
+    "試験用,2026-11-15,120,リモート,2026-11-15 13:00",
     "試験用,2026-11-16,120,オフィス,",
     "試験用,2026-11-16,120,オフィス,",
     "試験用,2026-11-17,240,リモート,",
@@ -36,36 +37,79 @@ test("combines same-day work segments before checking commuting eligibility", ()
     "試験用,月合計,1329,,",
   ];
   for (const entries of [rows, rows.toReversed()]) {
-    const [group] = parseAttendance(header + entries.join("\r\n"));
+    const [group] = parseAttendance(timedHeader + entries.join("\r\n"));
     assert.deepEqual(group.days, [
-      { day: "2026-11-13", minutes: 310, office: true },
-      { day: "2026-11-14", minutes: 240, office: true },
-      { day: "2026-11-15", minutes: 239, office: true },
-      { day: "2026-11-16", minutes: 240, office: true },
-      { day: "2026-11-17", minutes: 300, office: false },
+      { day: "2026-11-13", minutes: 310, office: true, commutingEligible: true },
+      { day: "2026-11-14", minutes: 240, office: true, commutingEligible: false },
+      { day: "2026-11-15", minutes: 239, office: true, commutingEligible: false },
+      { day: "2026-11-16", minutes: 240, office: true, commutingEligible: true },
+      { day: "2026-11-17", minutes: 300, office: false, commutingEligible: false },
     ]);
     const summary = calculateInvoice(group, 1500, 580);
     assert.equal(summary.minutes, 1329);
-    assert.equal(summary.commutingDays, 3);
-    assert.equal(summary.transport, 1740);
+    assert.equal(summary.commutingDays, 2);
+    assert.equal(summary.transport, 1160);
     assert.equal(summary.labor, 33225);
   }
 });
 
 test("combines segments only within the same person and month", () => {
-  const groups = parseAttendance(header + [
-    "試験用A,2026-11-13,70,リモート,",
-    "試験用B,2026-11-13,180,リモート,",
+  const groups = parseAttendance(timedHeader + [
+    "試験用A,2026-11-13,70,リモート,2026-11-13 08:00",
+    "試験用B,2026-11-13,180,リモート,2026-11-13 08:00",
     "試験用A,2026-12-13,60,リモート,",
     "試験用A,2026-11-13,240,オフィス,",
-    "試験用B,2026-11-13,120,オフィス,",
+    "試験用B,2026-11-13,120,オフィス,2026-11-13 13:00",
     "試験用A,2026-12-13,30,リモート,",
   ].join("\n"));
   assert.deepEqual(groups, [
-    { person: "試験用A", month: "2026-11", days: [{ day: "2026-11-13", minutes: 310, office: true }] },
-    { person: "試験用B", month: "2026-11", days: [{ day: "2026-11-13", minutes: 300, office: true }] },
-    { person: "試験用A", month: "2026-12", days: [{ day: "2026-12-13", minutes: 90, office: false }] },
+    { person: "試験用A", month: "2026-11", days: [{ day: "2026-11-13", minutes: 310, office: true, commutingEligible: true }] },
+    { person: "試験用B", month: "2026-11", days: [{ day: "2026-11-13", minutes: 300, office: true, commutingEligible: true }] },
+    { person: "試験用A", month: "2026-12", days: [{ day: "2026-12-13", minutes: 90, office: false, commutingEligible: false }] },
   ]);
+});
+
+test("counts commuting only when work through an office segment reaches four hours", () => {
+  const cases = [
+    { segments: [["08:00", 120, "リモート"], ["12:00", 120, "オフィス"]], eligible: true },
+    { segments: [["08:00", 120, "オフィス"], ["12:00", 120, "リモート"]], eligible: false },
+    { segments: [["08:00", 1, "リモート"], ["12:00", 239, "オフィス"]], eligible: true },
+    { segments: [["08:00", 239, "オフィス"], ["13:00", 1, "リモート"]], eligible: false },
+    { segments: [["08:00", 120, "リモート"], ["12:00", 119, "オフィス"]], eligible: false },
+    { segments: [["08:00", 240, "オフィス"], ["14:00", 120, "リモート"]], eligible: true },
+    { segments: [["07:00", 60, "リモート"], ["09:00", 240, "オフィス"], ["16:00", 90, "リモート"]], eligible: true },
+    { segments: [["08:00", 120, "オフィス"], ["11:00", 120, "リモート"], ["14:00", 1, "オフィス"]], eligible: true },
+    { segments: [["08:00", 120, "オフィス"], ["11:00", 120, "リモート"], ["14:00", 0, "オフィス"]], eligible: false },
+    { segments: [["08:00", 120, "オフィス"], ["11:00", 120, "リモート"], ["14:00", 120, "オフィス"]], eligible: true },
+    { segments: [["08:00", 240, "リモート"], ["14:00", 0, "オフィス"]], eligible: false },
+  ];
+  for (const { segments, eligible } of cases) {
+    const rows = segments.map(([time, minutes, place]) => `試験用,2026-11-13,${minutes},${place},2026-11-13 ${time}`);
+    for (const entries of [rows, rows.toReversed()]) {
+      const [group] = parseAttendance(timedHeader + entries.join("\n"));
+      const summary = calculateInvoice(group, 1500, 580);
+      assert.equal(summary.commutingDays, eligible ? 1 : 0, JSON.stringify(segments));
+      assert.equal(summary.minutes, segments.reduce((sum, [, minutes]) => sum + minutes, 0));
+    }
+  }
+});
+
+test("requires valid chronological data only when remote and office order affects transport", () => {
+  for (const start of ["", "不明", "2026-11-31 10:00", "2026-11-13 24:00", "2026-11-13 10:60", "2026-11-13 10:00:60", "2026-11-13 13:00"]) {
+    assert.throws(() => parseAttendance(timedHeader + [
+      `試験用,2026-11-13,120,リモート,${start}`,
+      "試験用,2026-11-13,120,オフィス,2026-11-13 13:00",
+    ].join("\n")), /出勤（JST）/);
+  }
+  assert.throws(() => parseAttendance(header + [
+    "試験用,2026-11-13,120,リモート,",
+    "試験用,2026-11-13,120,オフィス,",
+  ].join("\n")), /出勤（JST）/);
+  const [group] = parseAttendance(header + [
+    "試験用,2026-11-13,120,リモート,",
+    "試験用,2026-11-13,240,オフィス,",
+  ].join("\n"));
+  assert.equal(calculateInvoice(group, 1500, 580).commutingDays, 1);
 });
 
 test("rejects invalid dates and invalid minutes in additional same-day rows", () => {
