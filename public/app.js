@@ -333,7 +333,7 @@ exportButton.addEventListener("click", () => {
   if (exportButton.disabled) return;
   try {
     const invoice = getInvoice();
-    download(makeWorkbook(invoice), `invoice_${invoice.group.month.replace("-", "_")}.xlsx`);
+    download(makeWorkbook(invoice), `${invoice.profile.name}_${Number(invoice.group.month.slice(5))}月請求書.xlsx`);
     message("export-status", "Excelをダウンロードしました。");
   } catch (error) {
     message("export-status", error.message || "Excelを生成できませんでした。", true);
