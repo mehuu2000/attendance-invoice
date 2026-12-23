@@ -155,8 +155,11 @@ export function parseDate(value) {
 export function calculateInvoice(group, hourlyRate, fare, aiUsage = 0) {
   const minutes = group.days.reduce((sum, day) => sum + day.minutes, 0);
   const commutingDays = group.days.filter((day) => day.commutingEligible).length;
-  const hours = minutes / 60;
-  const labor = minutes * hourlyRate / 60;
+  const decemberRules = usesDecember2026Rules(group.month);
+  // Truncate only the invoice quantity. Round the monthly fee once, from the original minutes.
+  const hours = decemberRules ? Math.floor(minutes * 100 / 60) / 100 : minutes / 60;
+  const monthlyFee = minutes * hourlyRate / 60;
+  const labor = decemberRules ? Math.ceil(monthlyFee) : monthlyFee;
   const transport = fare * commutingDays;
   const tax = labor * 0.1;
   const aiLabel = minutes >= 65 * 60 ? "全額補助" : minutes >= 33 * 60 ? "基本 or 半額補助" : "";

@@ -22,6 +22,22 @@ function xmlPart(archive, path, edit) {
   archive[path] = strToU8(new XMLSerializer().serializeToString(xml));
 }
 
+export function addDefinedName(archive, name, value, sheetId) {
+  xmlPart(archive, workbookPart, (xml, ns) => {
+    const workbook = xml.documentElement;
+    let names = workbook.getElementsByTagNameNS(ns, "definedNames")[0];
+    if (!names) {
+      names = xml.createElementNS(ns, "definedNames");
+      workbook.insertBefore(names, workbook.getElementsByTagNameNS(ns, "calcPr")[0]);
+    }
+    const entry = xml.createElementNS(ns, "definedName");
+    entry.setAttribute("name", name);
+    if (sheetId !== undefined) entry.setAttribute("localSheetId", String(sheetId));
+    entry.textContent = String(value);
+    names.append(entry);
+  });
+}
+
 function relationship(id, type, target) {
   return `<Relationship Id="rId${id}" Type="${relationshipNs}/${type}" Target="${target}"/>`;
 }
@@ -102,19 +118,7 @@ export function attachEvidence(archive, transport, ai) {
     worksheet.append(pageSetup, drawing);
   });
 
-  xmlPart(archive, workbookPart, (xml, ns) => {
-    const workbook = xml.documentElement;
-    let names = workbook.getElementsByTagNameNS(ns, "definedNames")[0];
-    if (!names) {
-      names = xml.createElementNS(ns, "definedNames");
-      workbook.insertBefore(names, workbook.getElementsByTagNameNS(ns, "calcPr")[0]);
-    }
-    const printArea = xml.createElementNS(ns, "definedName");
-    printArea.setAttribute("name", "_xlnm.Print_Area");
-    printArea.setAttribute("localSheetId", "1");
-    printArea.textContent = `'交通費+AI'!$A$1:$E$${lastRow}`;
-    names.append(printArea);
-  });
+  addDefinedName(archive, "_xlnm.Print_Area", `'交通費+AI'!$A$1:$E$${lastRow}`, 1);
 
   xmlPart(archive, contentTypesPart, (xml, ns) => {
     const types = xml.documentElement;

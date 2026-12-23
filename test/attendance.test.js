@@ -147,16 +147,40 @@ test("from December 2026 one fare requires positive office work and 240 daily mi
   }
 });
 
-test("displays two decimals from December without using the display hours for billing", () => {
-  const summary = calculateInvoice({ days: [{ minutes: 3900 }, { minutes: 14 }] }, 1500, 0);
-  assert.equal(formatWorkTime("2026-11", summary), "65時間14分");
-  assert.equal(formatWorkTime("2026-12", summary), "65.23時間");
-  assert.equal(summary.labor, 97850);
-  for (const [minutes, label] of [[0, "0.00"], [1, "0.02"], [59, "0.98"], [3930, "65.50"], [3960, "66.00"]]) {
-    const invoice = calculateInvoice({ days: [{ minutes }] }, 1000, 0);
-    assert.equal(formatWorkTime("2027-01", invoice), label + "時間");
-    assert.equal(invoice.labor, minutes * 1000 / 60);
+test("truncates monthly hours to hundredths from December, but bills the original minutes", () => {
+  const month = "2026-12";
+  for (const [minutes, label, labor] of [
+    [0, "0.00", 0], [1, "0.01", 25], [59, "0.98", 1475], [69, "1.15", 1725],
+    [3914, "65.23", 97850], [3916, "65.26", 97900], [3930, "65.50", 98250], [3960, "66.00", 99000],
+  ]) {
+    const invoice = calculateInvoice({ month, days: [{ minutes }] }, 1500, 0);
+    assert.equal(invoice.hours, Number(label));
+    assert.equal(formatWorkTime(month, invoice), label + "時間");
+    assert.equal(invoice.labor, labor);
   }
+});
+
+test("rounds fractional yen up only once after combining all work in the month", () => {
+  const days = [{ minutes: 1 }, { minutes: 1 }, { minutes: 1 }];
+  const invoice = calculateInvoice({ month: "2027-01", days }, 1000, 0);
+  assert.equal(invoice.hours, 0.05);
+  assert.equal(invoice.labor, 50);
+  const fractional = calculateInvoice({ month: "2026-12", days: [
+    { minutes: 3900, commutingEligible: true }, { minutes: 16 },
+  ] }, 1100, 580, 5000);
+  assert.equal(fractional.hours, 65.26);
+  assert.equal(fractional.labor, 71794);
+  assert.equal(fractional.tax, 71794 * 0.1);
+  assert.equal(fractional.total, 71794 + 580 + 5000);
+  assert.equal(fractional.net, fractional.total - fractional.tax);
+});
+
+test("keeps November hours and fractional yen unchanged on reissue", () => {
+  const month = "2026-11";
+  const invoice = calculateInvoice({ month, days: [{ minutes: 3916 }] }, 1100, 0);
+  assert.equal(formatWorkTime(month, invoice), "65時間16分");
+  assert.equal(invoice.hours, 3916 / 60);
+  assert.equal(invoice.labor, 3916 * 1100 / 60);
 });
 
 test("rejects invalid dates and invalid minutes in additional same-day rows", () => {

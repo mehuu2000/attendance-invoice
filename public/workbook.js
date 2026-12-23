@@ -1,6 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "./fflate.js";
 import template from "./invoice-template.js";
-import { attachEvidence } from "./evidence-sheet.js";
+import { addDefinedName, attachEvidence } from "./evidence-sheet.js";
 import { usesDecember2026Rules } from "./attendance.js";
 
 const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -97,8 +97,12 @@ export function makeWorkbook({ profile, group, plan, issueDate, summary, aiEvide
 
   if (usesDecember2026Rules(group.month)) {
     formatDecimalHours(archive, cells.get("D16"));
-    // Recover the original whole minutes from the unrounded value when Excel recalculates.
-    cells.get("I16").getElementsByTagNameNS(namespace, "f")[0].textContent = "ROUND(D16*60,0)*F16/60";
+    // Both formulas use the same source minutes, since truncated hours lose precision.
+    addDefinedName(archive, "WorkMinutes", summary.minutes);
+    const hoursFormula = xml.createElementNS(namespace, "f");
+    hoursFormula.textContent = "INT(WorkMinutes*100/60)/100";
+    cells.get("D16").append(hoursFormula);
+    cells.get("I16").getElementsByTagNameNS(namespace, "f")[0].textContent = "ROUNDUP(WorkMinutes*F16/60,0)";
   }
 
   const aiAmount = summary.aiReimbursement;
