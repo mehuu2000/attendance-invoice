@@ -1,10 +1,25 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "./fflate.js";
 import template from "./invoice-template.js";
 import { attachEvidence } from "./evidence-sheet.js";
+import { usesDecember2026Rules } from "./attendance.js";
 
 const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const namespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const billingSheet = "xl/worksheets/sheet1.xml";
+
+function formatDecimalHours(archive, cell) {
+  const path = "xl/styles.xml";
+  const xml = new DOMParser().parseFromString(strFromU8(archive[path]), "application/xml");
+  const formats = xml.getElementsByTagNameNS(namespace, "cellXfs")[0];
+  // Clone the existing style so only the hours cell displays two decimal places.
+  const style = formats.children[Number(cell.getAttribute("s"))].cloneNode(true);
+  style.setAttribute("numFmtId", "2"); // Excel's built-in 0.00 format.
+  style.setAttribute("applyNumberFormat", "1");
+  cell.setAttribute("s", String(formats.children.length));
+  formats.append(style);
+  formats.setAttribute("count", String(formats.children.length));
+  archive[path] = strToU8(new XMLSerializer().serializeToString(xml));
+}
 
 export function makeWorkbook({ profile, group, plan, issueDate, summary, aiEvidence }) {
   const archive = unzipSync(Uint8Array.from(atob(template), (character) => character.charCodeAt(0)));
@@ -79,6 +94,12 @@ export function makeWorkbook({ profile, group, plan, issueDate, summary, aiEvide
   const monthNumberStyle = cells.get("B14").getAttribute("s");
   cells.get("B16").setAttribute("s", monthNumberStyle);
   cells.get("B18").setAttribute("s", monthNumberStyle);
+
+  if (usesDecember2026Rules(group.month)) {
+    formatDecimalHours(archive, cells.get("D16"));
+    // Recover the original whole minutes from the unrounded value when Excel recalculates.
+    cells.get("I16").getElementsByTagNameNS(namespace, "f")[0].textContent = "ROUND(D16*60,0)*F16/60";
+  }
 
   const aiAmount = summary.aiReimbursement;
   const includeAi = aiAmount > 0 && summary.aiLabel && profile.aiPlan;

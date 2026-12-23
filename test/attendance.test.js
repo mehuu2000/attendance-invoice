@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateInvoice, parseAttendance } from "../public/attendance.js";
+import { calculateInvoice, formatWorkTime, parseAttendance } from "../public/attendance.js";
 import { blankProfile, deserializeProfile, serializeProfile } from "../public/profile.js";
 
 const header = "\uFEFF氏名,日付,勤務（分）,場所,確認事項\r\n";
@@ -70,7 +70,7 @@ test("combines segments only within the same person and month", () => {
   ]);
 });
 
-test("counts commuting only when work through an office segment reaches four hours", () => {
+test("through November 2026 commuting depends on the time worked by the end of an office segment", () => {
   const cases = [
     { segments: [["08:00", 120, "リモート"], ["12:00", 120, "オフィス"]], eligible: true },
     { segments: [["08:00", 120, "オフィス"], ["12:00", 120, "リモート"]], eligible: false },
@@ -95,7 +95,7 @@ test("counts commuting only when work through an office segment reaches four hou
   }
 });
 
-test("requires valid chronological data only when remote and office order affects transport", () => {
+test("requires valid chronological data only when remote and office order affects November transport", () => {
   for (const start of ["", "不明", "2026-11-31 10:00", "2026-11-13 24:00", "2026-11-13 10:60", "2026-11-13 10:00:60", "2026-11-13 13:00"]) {
     assert.throws(() => parseAttendance(timedHeader + [
       `試験用,2026-11-13,120,リモート,${start}`,
@@ -111,6 +111,52 @@ test("requires valid chronological data only when remote and office order affect
     "試験用,2026-11-13,240,オフィス,",
   ].join("\n"));
   assert.equal(calculateInvoice(group, 1500, 580).commutingDays, 1);
+});
+
+test("switches transport rules by work month, even within the same CSV", () => {
+  const [november, december] = parseAttendance(timedHeader + [
+    "試験用,2026-11-30,120,オフィス,2026-11-30 09:00",
+    "試験用,2026-11-30,120,リモート,2026-11-30 13:00",
+    "試験用,2026-12-01,120,オフィス,2026-12-01 09:00",
+    "試験用,2026-12-01,120,リモート,2026-12-01 13:00",
+    "試験用,2026-12-02,120,リモート,2026-12-02 09:00",
+    "試験用,2026-12-02,120,オフィス,2026-12-02 13:00",
+  ].join("\n"));
+  assert.equal(calculateInvoice(november, 1500, 580).transport, 0);
+  assert.equal(calculateInvoice(december, 1500, 580).transport, 1160);
+});
+
+test("from December 2026 one fare requires positive office work and 240 daily minutes, without timestamps", () => {
+  const rows = [
+    "試験用,2027-01-01,239,リモート,",
+    "試験用,2027-01-01,1,オフィス,",
+    "試験用,2027-01-02,120,オフィス,",
+    "試験用,2027-01-02,119,リモート,",
+    "試験用,2027-01-03,240,リモート,",
+    "試験用,2027-01-03,0,オフィス,",
+    "試験用,2027-01-04,480,リモート,",
+    "試験用,2027-01-05,240,オフィス,",
+    "試験用,2027-01-06,100,オフィス,",
+    "試験用,2027-01-06,100,リモート,",
+    "試験用,2027-01-06,100,オフィス,",
+  ];
+  for (const entries of [rows, rows.toReversed()]) {
+    const [group] = parseAttendance(header + entries.join("\n"));
+    assert.deepEqual(group.days.map((day) => day.commutingEligible), [true, false, false, false, true, true]);
+    assert.equal(calculateInvoice(group, 1500, 580).transport, 1740);
+  }
+});
+
+test("displays two decimals from December without using the display hours for billing", () => {
+  const summary = calculateInvoice({ days: [{ minutes: 3900 }, { minutes: 14 }] }, 1500, 0);
+  assert.equal(formatWorkTime("2026-11", summary), "65時間14分");
+  assert.equal(formatWorkTime("2026-12", summary), "65.23時間");
+  assert.equal(summary.labor, 97850);
+  for (const [minutes, label] of [[0, "0.00"], [1, "0.02"], [59, "0.98"], [3930, "65.50"], [3960, "66.00"]]) {
+    const invoice = calculateInvoice({ days: [{ minutes }] }, 1000, 0);
+    assert.equal(formatWorkTime("2027-01", invoice), label + "時間");
+    assert.equal(invoice.labor, minutes * 1000 / 60);
+  }
 });
 
 test("rejects invalid dates and invalid minutes in additional same-day rows", () => {

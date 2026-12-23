@@ -101,17 +101,28 @@ export function parseAttendance(text) {
         day: attendance.day,
         minutes: attendance.minutes,
         office: attendance.office,
-        commutingEligible: canClaimTransport(attendance),
+        commutingEligible: canClaimTransport(group.month, attendance),
       })),
   }));
 }
 
-function canClaimTransport({ day, minutes, segments }) {
+export function usesDecember2026Rules(month) {
+  return month >= "2026-12";
+}
+
+export function formatWorkTime(month, { minutes, hours }) {
+  if (usesDecember2026Rules(month)) return `${hours.toFixed(2)}時間`;
+  return `${Math.floor(minutes / 60)}時間${minutes % 60}分`;
+}
+
+function canClaimTransport(month, { day, minutes, segments }) {
   const officeMinutes = segments.filter((segment) => segment.office)
     .reduce((sum, segment) => sum + segment.minutes, 0);
-  if (officeMinutes >= 240) return true;
+  if (minutes < 240 || officeMinutes === 0) return false;
+  if (usesDecember2026Rules(month) || officeMinutes >= 240) return true;
+
+  // Before December 2026, mixed days depended on the order of work segments.
   const worked = segments.filter((segment) => segment.minutes > 0);
-  if (minutes < 240 || !worked.some((segment) => segment.office)) return false;
   const ordered = worked.map((segment) => ({ ...segment, start: parseStartTime(segment.start) }))
     .sort((left, right) => left.start - right.start);
   if (ordered.some((segment, index) => !Number.isFinite(segment.start) ||

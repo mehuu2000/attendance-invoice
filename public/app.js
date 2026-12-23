@@ -1,4 +1,4 @@
-import { calculateInvoice, decodeAttendance, parseAttendance, parseDate } from "./attendance.js";
+import { calculateInvoice, decodeAttendance, formatWorkTime, parseAttendance, parseDate } from "./attendance.js";
 import {
   blankPlan, blankProfile, deserializeProfile, planFields, profileReady,
   serializeProfile, storageKey, textFields, validateProfile,
@@ -229,7 +229,7 @@ function refreshInvoice() {
   byId("summary-month").hidden = !selected;
   byId("summary-month").textContent = group ? `${monthLabel(group.month)} · ${group.person}` : "";
   byId("plan-notice").hidden = !selected || !summary.commutingDays || Boolean(profile.plans.length);
-  byId("summary-hours").textContent = selected ? `${Math.floor(summary.minutes / 60)}時間${summary.minutes % 60}分` : "—";
+  byId("summary-hours").textContent = selected ? formatWorkTime(group.month, summary) : "—";
   byId("summary-days").textContent = selected ? `${summary.commutingDays}日` : "—";
   const hasFare = selected && (!summary.commutingDays || plan);
   const hasRate = selected && profile.hourlyRate !== "";
