@@ -1,6 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "./fflate.js";
 import template from "./invoice-template.js";
-import { addDefinedName, attachEvidence } from "./evidence-sheet.js";
+import { attachEvidence } from "./evidence-sheet.js";
 import { usesDecember2026Rules } from "./attendance.js";
 
 const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -104,8 +104,6 @@ export function makeWorkbook({ profile, group, plan, issueDate, summary, aiEvide
 
   if (usesDecember2026Rules(group.month)) {
     formatDecimalHours(archive, cells.get("D16"));
-    addDefinedName(archive, "WorkMinutes", summary.minutes);
-    setFormula("D16", "INT(WorkMinutes*100/60)/100");
     // Truncating whole minutes to hundredths of an hour loses at most 0.4 minutes.
     // Rounding back recovers every minute and also respects manual edits to D16.
     setFormula("I16", "ROUNDUP(ROUND(D16*60,0)*F16/60,0)");
