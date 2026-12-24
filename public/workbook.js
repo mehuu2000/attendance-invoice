@@ -26,6 +26,13 @@ export function makeWorkbook({ profile, group, plan, issueDate, summary, aiEvide
   const xml = new DOMParser().parseFromString(strFromU8(archive[billingSheet]), "application/xml");
   const cells = new Map(Array.from(xml.getElementsByTagNameNS(namespace, "c"), (cell) => [cell.getAttribute("r"), cell]));
 
+  // Set formulas before writing cached values. User-provided text stays in inline strings.
+  function setFormula(address, expression) {
+    const formula = xml.createElementNS(namespace, "f");
+    formula.textContent = expression;
+    cells.get(address).replaceChildren(formula);
+  }
+
   function addValue(address, value) {
     const cell = cells.get(address);
     if (!cell) throw new Error(`ひな形にセル ${address} がありません。`);
@@ -97,17 +104,19 @@ export function makeWorkbook({ profile, group, plan, issueDate, summary, aiEvide
 
   if (usesDecember2026Rules(group.month)) {
     formatDecimalHours(archive, cells.get("D16"));
-    // Both formulas use the same source minutes, since truncated hours lose precision.
     addDefinedName(archive, "WorkMinutes", summary.minutes);
-    const hoursFormula = xml.createElementNS(namespace, "f");
-    hoursFormula.textContent = "INT(WorkMinutes*100/60)/100";
-    cells.get("D16").append(hoursFormula);
-    cells.get("I16").getElementsByTagNameNS(namespace, "f")[0].textContent = "ROUNDUP(WorkMinutes*F16/60,0)";
+    setFormula("D16", "INT(WorkMinutes*100/60)/100");
+    // Truncating whole minutes to hundredths of an hour loses at most 0.4 minutes.
+    // Rounding back recovers every minute and also respects manual edits to D16.
+    setFormula("I16", "ROUNDUP(ROUND(D16*60,0)*F16/60,0)");
   }
 
   const aiAmount = summary.aiReimbursement;
   const includeAi = aiAmount > 0 && summary.aiLabel && profile.aiPlan;
   if (includeAi) {
+    setFormula("I18", "D18*F18");
+    setFormula("G18", "I18");
+    cells.get("H18").replaceChildren(); // No tax on the AI reimbursement.
     Object.assign(values, {
       B17: `${profile.aiPlan} ${summary.aiLabel}`,
       J17: dueYear,
@@ -116,13 +125,19 @@ export function makeWorkbook({ profile, group, plan, issueDate, summary, aiEvide
       D18: 1,
       E18: "個",
       F18: aiAmount,
+      G18: aiAmount,
       I18: aiAmount,
       J18: dueMonth,
     });
+  } else {
+    values.G18 = 0;
+    values.H18 = 0;
+  }
+  // Expand the template's shared subtotal into a standalone formula in each column.
+  for (const column of ["G", "H", "I"]) {
+    setFormula(`${column}37`, `SUM(${column}13:${column}36)`);
   }
   for (const [address, value] of Object.entries(values)) addValue(address, value);
-  addValue("G18", aiAmount);
-  addValue("H18", 0);
   for (let row = 20; row <= 34; row += 2) {
     addValue(`G${row}`, 0);
     addValue(`H${row}`, 0);

@@ -160,6 +160,17 @@ test("truncates monthly hours to hundredths from December, but bills the origina
   }
 });
 
+test("Excel can recover every minute of a 31-day month from the displayed hours", () => {
+  const group = { month: "2026-12", days: [{ minutes: 0 }] };
+  for (let minutes = 0; minutes <= 31 * 24 * 60; minutes++) {
+    group.days[0].minutes = minutes;
+    const { hours, labor } = calculateInvoice(group, 1100, 0);
+    const billedMinutes = Math.round(hours * 60);
+    assert.equal(billedMinutes, minutes);
+    assert.equal(Math.ceil(billedMinutes * 1100 / 60), labor);
+  }
+});
+
 test("rounds fractional yen up only once after combining all work in the month", () => {
   const days = [{ minutes: 1 }, { minutes: 1 }, { minutes: 1 }];
   const invoice = calculateInvoice({ month: "2027-01", days }, 1000, 0);
