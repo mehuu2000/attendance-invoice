@@ -174,7 +174,6 @@ function refreshPlans() {
     return new Option(`${kind}${route}（往復 ${yen.format(Number(plan.fare))}）`, String(index));
   }));
   if (profile.plans.length === 1) activePlan.value = "0";
-  byId("profile-notice").hidden = profileReady(profile);
   byId("backup-save").disabled = !hasProfile;
   byId("clear-profile").disabled = !hasProfile;
   refreshInvoice();
@@ -222,13 +221,22 @@ function refreshInvoice() {
   const { group, plan, summary } = invoice;
   const selected = Boolean(group);
   const aiEligible = Boolean(summary?.aiLabel);
+  const ready = profileReady(profile);
+  const missingPlan = Boolean(summary?.commutingDays && !profile.plans.length);
+  const missingAiPlan = aiEligible && !profile.aiPlan && Boolean(summary.aiReimbursement || aiProofs.images.length);
+  byId("profile-missing").hidden = ready && !missingPlan && !missingAiPlan;
+  byId("profile-notice").hidden = ready;
+  byId("plan-notice").hidden = !missingPlan;
   byId("ai-fields").disabled = selected && !aiEligible;
   byId("ai-eligibility").textContent = selected ? (summary.aiLabel || "今月はAI補助の対象外です。") : "";
+  const aiClaim = selected && aiAmount.value !== "" && aiAmount.validity.valid
+    ? yen.format(summary.aiReimbursement) : "";
+  byId("ai-claim").hidden = !aiClaim;
+  byId("ai-claim-value").textContent = aiClaim;
   byId("group-field").hidden = groups.length < 2;
   byId("plan-field").hidden = !selected || !summary.commutingDays || !profile.plans.length;
   byId("summary-month").hidden = !selected;
   byId("summary-month").textContent = group ? `${monthLabel(group.month)} · ${group.person}` : "";
-  byId("plan-notice").hidden = !selected || !summary.commutingDays || Boolean(profile.plans.length);
   byId("summary-hours").textContent = selected ? formatWorkTime(group.month, summary) : "—";
   byId("summary-days").textContent = selected ? `${summary.commutingDays}日` : "—";
   const hasFare = selected && (!summary.commutingDays || plan);
@@ -236,18 +244,17 @@ function refreshInvoice() {
   byId("summary-labor").textContent = hasRate ? yen.format(summary.labor) : "—";
   byId("summary-fare").textContent = hasFare ? yen.format(summary.transport) : "—";
   byId("summary-ai-row").hidden = !summary?.aiReimbursement;
-  byId("summary-ai").textContent = summary?.aiReimbursement ? yen.format(summary.aiReimbursement) : "—";
+  byId("summary-ai").textContent = aiClaim || "—";
   byId("summary-total").textContent = hasFare && hasRate ? yen.format(summary.total) : "—";
-  const ready = profileReady(profile);
   let hint = "";
   if (selected && !invoice.issueDate) hint = "有効な発行日を入力してください。";
   else if (selected && summary.commutingDays && !plan && profile.plans.length) {
     hint = "交通手段を選択してください。";
   } else if (aiEligible && !aiAmount.validity.valid) {
-    hint = "AI補助の請求合計額は8桁までの整数で入力してください。";
+    hint = "AI等の合計額は8桁までの整数で入力してください。";
   } else if (aiEligible && aiProofs.pending) {
     hint = "AIツール利用料の領収書データを読み込んでいます…";
-  } else if (aiEligible && !profile.aiPlan && (summary.aiReimbursement || aiProofs.images.length)) {
+  } else if (missingAiPlan) {
     hint = "登録情報で「利用AIとプラン」を保存してください。";
   }
   byId("export-hint").textContent = hint;

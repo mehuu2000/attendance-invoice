@@ -15,7 +15,9 @@
     <div class="shell top-content">
       <nav aria-label="ページ">
         <button type="button" data-page="invoice" aria-current="page">請求書を作る</button>
-        <button type="button" data-page="profile">登録情報</button>
+        <button type="button" data-page="profile">
+          登録情報<span id="profile-missing" role="img" aria-label="請求書に必要な登録情報が未入力です" hidden></span>
+        </button>
       </nav>
     </div>
   </header>
@@ -55,8 +57,12 @@
             <legend>AI補助</legend>
             <p class="muted" id="ai-eligibility" role="status"></p>
             <div class="field">
-              <label for="ai-amount">AI補助の請求合計額（円）</label>
+              <label for="ai-amount">AI等の合計額（円）</label>
               <input id="ai-amount" inputmode="numeric" maxlength="8" pattern="[0-9]{1,8}">
+              <output id="ai-claim" for="ai-amount" aria-atomic="true" hidden>
+                <span>今回の請求額</span>
+                <strong id="ai-claim-value"></strong>
+              </output>
             </div>
             <div class="field proof-picker">
               <ul id="ai-receipt-types" class="receipt-types">

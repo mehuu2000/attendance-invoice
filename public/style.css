@@ -29,6 +29,8 @@ h2, fieldset.card > legend { font-size: 1.14rem; font-weight: 750; }
 nav { display: flex; gap: 5px; }
 nav button { color: var(--muted); background: transparent; border: 0; padding: 8px 14px; }
 nav button[aria-current] { color: var(--accent); background: var(--pale); }
+nav [data-page="profile"] { position: relative; }
+#profile-missing { position: absolute; top: 4px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: #d73e3e; }
 main { padding-bottom: 45px; }
 .intro { margin: 31px 0 18px; }
 .invoice-layout, .profile-grid { display: grid; grid-template-columns: 1.13fr 1fr; gap: 18px; align-items: start; }
@@ -78,6 +80,8 @@ fieldset.ai-profile { margin-top: 16px; }
 .ai-fields { margin: 16px 0 0; padding: 7px 12px 12px; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
 .ai-fields legend { padding: 0 5px; font-weight: 700; }
 .ai-fields #ai-eligibility:empty { display: none; }
+#ai-claim { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 6px; background: #f2f8f1; color: var(--accent); font-size: .9rem; }
+#ai-claim strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .proof-picker > .secondary { justify-self: start; margin-top: 2px; }
 .receipt-types { margin: 0; padding-inline-start: 1.25em; font-size: .9rem; font-weight: 700; }
 .receipt-types > li + li { margin-top: 3px; }
