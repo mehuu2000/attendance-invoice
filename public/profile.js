@@ -5,7 +5,22 @@ export const textFields = [
   "name", "kana", "postalCode", "address", "phone", "registration",
   "bank", "branchCode", "branch", "accountNumber", "aiPlan",
 ];
+export const requiredProfileFields = [
+  "name", "kana", "postalCode", "phone", "address",
+  "bank", "branch", "branchCode", "accountNumber", "hourlyRate",
+];
 export const planFields = ["kind", "description", "from", "to", "fare"];
+
+export function hasPlanInput(plan) {
+  return plan.kind === "other" || Boolean(plan.from.trim() || plan.to.trim() || plan.fare.trim());
+}
+
+export function requiredPlanFields(plan) {
+  const required = ["fare"];
+  if (plan.kind === "other") required.push("description");
+  if (plan.from.trim() || plan.to.trim()) required.push("from", "to");
+  return required;
+}
 
 export function blankPlan() {
   return { kind: "commute", description: "", from: "", to: "", fare: "" };
@@ -62,11 +77,12 @@ export function validateProfile(input, version = 3) {
     if (fields.kind === "commute") fields.description = "";
     fields.fare = amount(fields.fare);
     return fields;
-  }).filter((plan) => plan.kind === "other" || plan.from || plan.to || plan.fare !== "");
-  if (profile.plans.some((plan) => plan.kind === "other" && !plan.description)) {
+  }).filter(hasPlanInput);
+  const missing = profile.plans.flatMap((plan) => requiredPlanFields(plan).filter((key) => !plan[key]));
+  if (missing.includes("description")) {
     throw new Error("区分が「その他」の場合は、内容を入力してください。");
   }
-  if (profile.plans.some((plan) => plan.fare === "" || Boolean(plan.from) !== Boolean(plan.to))) {
+  if (missing.length) {
     throw new Error("往復料金を入力し、出発地と目的地は両方入力するか空欄にしてください。");
   }
   return profile;
@@ -85,6 +101,5 @@ export function deserializeProfile(json) {
 }
 
 export function profileReady(profile) {
-  return ["name", "hourlyRate", "kana", "postalCode", "address", "phone",
-    "bank", "branchCode", "branch", "accountNumber"].every((field) => profile[field] !== "");
+  return requiredProfileFields.every((field) => profile[field] !== "");
 }

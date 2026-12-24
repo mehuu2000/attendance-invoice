@@ -169,19 +169,19 @@
           </select>
         </label>
         <div class="route-fields">
-          <label>出発地<input data-field="from" maxlength="100"></label>
+          <label><span>出発地</span><input data-field="from" maxlength="100"></label>
           <span aria-hidden="true">↔</span>
-          <label>目的地<input data-field="to" maxlength="100"></label>
+          <label><span>目的地</span><input data-field="to" maxlength="100"></label>
         </div>
         <div class="fare-fields">
-          <label>往復料金（円）<input data-field="fare" maxlength="8" inputmode="numeric" pattern="[0-9]{1,8}"></label>
+          <label><span>往復料金（円）</span><input data-field="fare" maxlength="8" inputmode="numeric" pattern="[0-9]{1,8}"></label>
           <button type="button" class="remove-plan" aria-label="交通手段を削除">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M4 7h16m-10-3h4m-8 3 1 13h10l1-13m-8 4v5m4-5v5"/>
             </svg>
           </button>
         </div>
-        <label class="other-plan" hidden>その他の内容<input data-field="description" maxlength="200"></label>
+        <label class="other-plan" hidden><span>その他の内容</span><input data-field="description" maxlength="200"></label>
       </div>
     </div>
   </template>

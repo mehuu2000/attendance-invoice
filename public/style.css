@@ -30,7 +30,19 @@ nav { display: flex; gap: 5px; }
 nav button { color: var(--muted); background: transparent; border: 0; padding: 8px 14px; }
 nav button[aria-current] { color: var(--accent); background: var(--pale); }
 nav [data-page="profile"] { position: relative; }
-#profile-missing { position: absolute; top: 4px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: #d73e3e; }
+#profile-missing, .field label.missing::after, legend.missing::after, .plan-grid label.missing > span::after {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d73e3e;
+}
+#profile-missing { position: absolute; top: 4px; right: 3px; }
+.field label.missing::after, legend.missing::after, .plan-grid label.missing > span::after {
+  content: "";
+  margin-inline-start: 6px;
+  vertical-align: .12em;
+}
 main { padding-bottom: 45px; }
 .intro { margin: 31px 0 18px; }
 .invoice-layout, .profile-grid { display: grid; grid-template-columns: 1.13fr 1fr; gap: 18px; align-items: start; }

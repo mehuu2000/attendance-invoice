@@ -1,6 +1,7 @@
 import { calculateInvoice, decodeAttendance, formatWorkTime, parseAttendance, parseDate } from "./attendance.js";
 import {
-  blankPlan, blankProfile, deserializeProfile, planFields, profileReady,
+  blankPlan, blankProfile, deserializeProfile, hasPlanInput, planFields, profileReady,
+  requiredPlanFields, requiredProfileFields,
   serializeProfile, storageKey, textFields, validateProfile,
 } from "./profile.js";
 import { maxBackupBytes, readProofImage, restoreProofImage } from "./proof-images.js";
@@ -117,8 +118,37 @@ function download(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+function readPlan(plan) {
+  return Object.fromEntries(planFields.map((key) => [key, plan.querySelector(`[data-field="${key}"]`).value]));
+}
+
+function markRequired(input, required) {
+  input.setAttribute("aria-required", String(required));
+  input.labels[0].classList.toggle("missing", required && !input.value.trim());
+}
+
+// The fields reflect edits immediately. The tab reflects the saved profile used for export.
+function refreshProfileFields({ needsPlan, needsAiPlan } = getInvoice()) {
+  for (const key of requiredProfileFields) markRequired(byId(key), true);
+  markRequired(byId("aiPlan"), needsAiPlan);
+
+  const rows = Array.from(planList.children);
+  const plans = rows.map(readPlan);
+  const needsFirstPlan = needsPlan && !plans.some(hasPlanInput);
+  byId("plans-title").classList.toggle("missing", needsFirstPlan && !rows.length);
+  rows.forEach((row, index) => {
+    const plan = plans[index];
+    const active = hasPlanInput(plan) || (needsFirstPlan && index === 0);
+    const required = active ? requiredPlanFields(plan) : [];
+    for (const input of row.querySelectorAll("input[data-field]")) {
+      markRequired(input, required.includes(input.dataset.field));
+    }
+  });
+}
+
 function reflectPlans() {
   addPlan.disabled = planList.children.length >= 12;
+  refreshProfileFields();
 }
 
 function insertPlan(values) {
@@ -140,7 +170,6 @@ function insertPlan(values) {
     addPlan.focus();
   });
   planList.append(fragment);
-  reflectPlans();
   return plan;
 }
 
@@ -160,9 +189,7 @@ function readProfileForm() {
   return validateProfile({
     ...values,
     transportProofs: transportProofs.images,
-    plans: [...planList.querySelectorAll(".plan")].map((plan) => Object.fromEntries(
-      planFields.map((key) => [key, plan.querySelector(`[data-field="${key}"]`).value]),
-    )),
+    plans: Array.from(planList.children, readPlan),
   });
 }
 
@@ -202,6 +229,8 @@ function getInvoice() {
   const usage = aiAmount.validity.valid ? Number(aiAmount.value) : 0;
   const summary = group && calculateInvoice(group, Number(profile.hourlyRate), Number(plan?.fare || 0), usage);
   return { profile, group, plan, issueDate: parseDate(issueDate.value), summary,
+    needsPlan: Boolean(summary?.commutingDays),
+    needsAiPlan: Boolean(summary?.aiLabel && (summary.aiReimbursement || aiProofs.images.length)),
     aiEvidence: summary?.aiReimbursement > 0 && profile.aiPlan ? aiProofs.images : [] };
 }
 
@@ -222,8 +251,9 @@ function refreshInvoice() {
   const selected = Boolean(group);
   const aiEligible = Boolean(summary?.aiLabel);
   const ready = profileReady(profile);
-  const missingPlan = Boolean(summary?.commutingDays && !profile.plans.length);
-  const missingAiPlan = aiEligible && !profile.aiPlan && Boolean(summary.aiReimbursement || aiProofs.images.length);
+  const missingPlan = invoice.needsPlan && !profile.plans.length;
+  const missingAiPlan = invoice.needsAiPlan && !profile.aiPlan;
+  refreshProfileFields(invoice);
   byId("profile-missing").hidden = ready && !missingPlan && !missingAiPlan;
   byId("profile-notice").hidden = ready;
   byId("plan-notice").hidden = !missingPlan;
@@ -344,7 +374,13 @@ exportButton.addEventListener("click", () => {
   }
 });
 
-addPlan.addEventListener("click", () => insertPlan(blankPlan()).querySelector("select").focus());
+addPlan.addEventListener("click", () => {
+  const plan = insertPlan(blankPlan());
+  reflectPlans();
+  plan.querySelector("select").focus();
+});
+profileForm.addEventListener("input", () => refreshProfileFields());
+planList.addEventListener("change", () => refreshProfileFields());
 profileForm.addEventListener("submit", (event) => {
   event.preventDefault();
   try {
